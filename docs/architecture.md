@@ -1,8 +1,8 @@
 # HITL Gate Kit: Architecture
 
 This document describes two things:
-1. **The architecture the kit specifies:** how a conforming gate fits into an organisation's own system (sections 2-5).
-2. **The architecture of the kit itself:** specification, conformance suite, guide and SDK, and how they relate (sections 6-9).
+1. **The architecture the kit specifies:** how a conforming gate fits into an organisation's own system (sections 2-6).
+2. **The architecture of the kit itself:** specification, conformance suite, guide and SDK, and how they relate (sections 1 and 7-10).
 
 ## 1. The four layers
 
@@ -316,9 +316,10 @@ flowchart LR
   RUN --> REP
 ```
 
-- **Black-box:** the suite only sees HTTP and the browser. The target exposes test-mode hooks: an enrolment code for a test passkey, a short ticket lifetime, an audit export.
+- **Traceability:** `spec/index.md` (K2) is the single traceability record: requirement ID → source (prototype control or security-review finding) → conformance tests → `broken-service` fault switch. Each test names its requirement IDs, and the report links back to the index. The kit has no per-journey Gherkin files, because adopters' journeys differ while the gate's behaviour doesn't; `hgk.config.yaml` maps each adopter's own actions onto the same tests.
+- **Black-box:** the suite only sees HTTP and the browser. The target exposes test-mode hooks: an enrolment code for a test passkey, a short ticket lifetime, an audit export, a **policy export** (so the suite can check POL-1 and the policy schema) and a **notification log** (so it can check the APR-9 credential notices).
 - **Safety:** refuses a base URL marked as production unless explicitly overridden.
-- **Test catalogue:** about 30 tests in v0.1, grouped as gate coverage, tickets, responses, approver, limits and modes, audit (Level 2) and MCP (Level 3). Each test names the requirement IDs it covers.
+- **Test catalogue:** about 30 tests in v0.1, grouped as gate coverage, tickets, responses, policy, approver, limits and modes, audit (Level 2) and MCP (Level 3). Each test names the requirement IDs it covers.
 - **Self-test:** `examples/broken-service` has one switch per fault (allow reuse, skip the payload check, accept any account's approval, build URLs from the request, run the action outside the consume step, accept duplicate JSON keys, ignore the method or query in the hash, accept a policy where `human` is looser than `unknown`, accept a profile the ticket doesn't allow, let a password session add an approver credential, drop the approval page's security headers, and so on). CI runs the suite against each switch and fails if any fault goes undetected.
 
 ## 9. Repository structure
@@ -333,7 +334,7 @@ hitl-gate-kit/
     express-minimal/    smallest correct integration (v0.2)
   packages/             @hgk/* (v0.2)
   guide/                implementation guide
-  docs/                 PRD, decisions, architecture, design, implementation plan, tests/
+  docs/                 PRD, decisions, architecture, design, implementation plan
   .github/              CI (actions pinned to SHA), CODEOWNERS, templates
   SECURITY.md  CONTRIBUTING.md  CHANGELOG.md  LICENSE  LICENSE-spec
 ```

@@ -13,8 +13,8 @@
 
 | # | Needed by | Decision | Status |
 |---|---|---|---|
-| O1 | Before the first content push | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Open** |
-| O2 | Before the first content push | Confirm the right to publish this work | **Open** |
+| O1 | Before anything beyond the planning docs is pushed | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Open** |
+| O2 | Before anything beyond the planning docs is pushed | Confirm the right to publish this work | **Open** |
 | O3 | K1 | Sign-off on PRD, architecture and design | **Open** |
 | O4 | K3 | Container registry name for the suite image (`ghcr.io/<owner>/hgk-conformance`) | **Open** |
 | O5 | K5 | An outside developer to read through the guide | **Open** |
@@ -53,7 +53,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 **Repo:** Kit · **Effort:** 2-3 days
 
 1. Living docs: `PRD.md`, `decisions.md`, `architecture.md`, `design.md`, this plan. → verify: owner sign-off (O3).
-2. `docs/tests/KJ1…KJ6.feature`: Gherkin, one file per PRD journey. → verify: every PRD journey maps to a feature file.
+2. ~~`docs/tests/KJ1…KJ6.feature`~~ Dropped (decision 2026-11-28): traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
 3. Mockups of the conformance report and the reference approval page ([design.md](design.md) sections 1 and 3). → verify: owner sign-off.
 4. Repository hygiene: `SECURITY.md` (GitHub private vulnerability reporting), `CONTRIBUTING.md`, `CODEOWNERS`, `CHANGELOG.md`, `LICENSE-spec` (from O1), issue and pull-request templates, `.gitignore` covering `.env`, results and reports. → verify: files present; `.env.example` holds placeholders only.
 5. CI skeleton: format, lint, Markdown and schema validation, secret scan (gitleaks), dependency review, static analysis (CodeQL or Semgrep); all actions pinned to SHAs. → verify: CI green on an empty pull request.
@@ -67,7 +67,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 2. `spec/HGK-Approver.md`: APR-1 to APR-11; WebAuthn profile complete; OIDC step-up and CIBA marked **Draft**. → verify: the WebAuthn profile matches what the prototype does, and each gap against APR-9 to APR-11 is logged for K4.
 3. `spec/HGK-Policy.md` with POL-1 and the AuthZEN mapping; `spec/HGK-Actor.md`, `spec/HGK-Audit.md`, `spec/HGK-Rollout.md`. → verify: owner review.
 4. `schemas/`: JSON Schemas for the gated response, `denied`, `rate_limited`, `ticket_invalid`, policy and audit record; OpenAPI 3.1 for the status endpoint, approval endpoints and gated-action responses. → verify: schemas validate the prototype's real responses (captured in its test environment, not committed if they carry run data).
-5. `spec/index.md`: requirement ID index tracing each ID to a prototype control or security-review finding, and to a conformance test. → verify: no ID without a source and a test.
+5. `spec/index.md`: requirement ID index tracing each ID to a prototype control or security-review finding, to its conformance tests and, where one applies, to a `broken-service` fault switch (format in [design.md](design.md) section 4). → verify: no ID without a source and a test.
 6. Run the prototype's `canonicalJson` against the RFC 8785 test vectors; log each difference as a decision. A fix in the prototype gets its own pull request and test. → verify: the check passes, or every difference is decided.
 7. Confirm the retry header name (`HITL-Ticket`, with `X-HITL-Ticket` accepted). → verify: decision logged.
 
@@ -88,7 +88,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 
 **Repo:** Prototype + Kit · **Effort:** 2-3 days
 
-1. Prototype: add `hgk.config.yaml` and test-mode hooks (an enrolment code for a test passkey, a short ticket lifetime, an audit export), each off in production. → verify: prototype's own test suite still passes; hooks refuse to start in production.
+1. Prototype: add `hgk.config.yaml` and test-mode hooks (an enrolment code for a test passkey, a short ticket lifetime, an audit export, a policy export, a notification log), each off in production. → verify: prototype's own test suite still passes; hooks refuse to start in production.
 2. Run the suite against the prototype; fix differences on whichever side is wrong. → verify: **the prototype passes Level 2**; each difference logged as a decision.
 3. Add the prototype as a CI target. → verify: a scheduled or manual CI job runs the suite against it.
 

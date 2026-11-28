@@ -59,3 +59,9 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 | SA-15 | **Guessing at the approval step:** repeated failed approvals aren't bounded per ticket | After N failed approval attempts the ticket is rejected and the process restarts (OWASP Transaction Authorization 2.4) | APR-3, CORE-15 |
 
 **Why it's recorded now:** none of these breaks the gate's core binding, but each weakens a control around it. Low-severity findings stay as listed under "Deferred" in the previous entry.
+
+## 2026-11-28: Traceability through the requirement index, not per-journey Gherkin files
+**Decision:** The kit has no `docs/tests/*.feature` files. `spec/index.md` (K2) is the single traceability record: requirement ID → source → conformance tests → `broken-service` fault switch. Each PRD journey (KJ1–KJ6) names how it is checked instead.
+**Why:** The kit serves many systems, each with its own business journeys, so Gherkin written against one set of journeys wouldn't carry over. The gate's behaviour is the same everywhere, and the conformance suite already tests it in a way that works across systems (through `hgk.config.yaml`). Most kit journeys (KJ1, KJ4–KJ6) are people following the guide, which the K5 read-through checks; Gherkin for them would describe steps no test runs.
+**Exception noted:** this departs from the owner's testing SOP, which asks for one Gherkin file per PRD journey. It is a deliberate, project-specific exception (owner decision).
+**Alternatives:** Gherkin per kit journey (mostly not executable); the conformance catalogue written as Gherkin with a BDD runner (readable for assessors, but adds a dependency and a second copy of every test; may be revisited after v0.1).
