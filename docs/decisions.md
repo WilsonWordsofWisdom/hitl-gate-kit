@@ -164,3 +164,22 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 
 **Why:** each option was chosen after weighing its trade-offs (2026-11-29): the stronger fix where it is affordable, and the prototype's proven behaviour where it was the better design (CORE-18).
 **Trade-offs accepted:** `session` mode leaves the risk of an agent opening a second session in the same browser (stated in the guide); `device` mode excludes people without a second device unless the service offers a fallback; the in-house character check misses whole-script confusables (a word written entirely in look-alike letters); a configurable attempt limit lets deployments weaken CORE-19, made visible by the report warning.
+
+## 2026-11-29: HGK-Actor, HGK-Audit and HGK-Rollout written; requirement index complete
+
+**Decision:** `spec/HGK-Actor.md` (ACT-1 to ACT-3), `spec/HGK-Audit.md` (AUD-1 to AUD-6) and `spec/HGK-Rollout.md` (informative) are written, and `spec/index.md` now traces all 41 requirement IDs (K2 steps 3 and 5). Choices made while writing them (open to owner review):
+
+- **Actor levels:** ACT-1 (unknown by default; requesters can't lower their class) is Level 1, because CORE-2 depends on it. ACT-2 (evidence precedence) and ACT-3 (escalate-only) are Level 2, with APR-6, which uses "agent evidence". A service that classes everyone as `unknown` still meets Level 1.
+- **Audit IDs:** AUD-1 events, AUD-2 no secrets, AUD-3 keyed HMAC for addresses (key rotated, RECOMMENDED at most every 90 days, key ID on each record), AUD-4 tamper-evident (a hash chain, or an append-only store the service can't change), AUD-5 a failed write blocks the gated action, AUD-6 minimised evidence and a documented retention period. All Level 2.
+- **Checked by the assessor, not a test:** an append-only store (AUD-4) and the retention period (AUD-6) can't be observed from outside; the index says so.
+- **Rollout has no IDs:** it is informative; its one normative rule is CORE-16.
+
+**Prototype comparison:** the classifier matches ACT-1 to ACT-3 (protocol identity, then self-declaration, then behaviour score; escalate-only within a session; `unknown` by default). Addresses are already stored as a keyed HMAC. Gaps to close in K4:
+
+| Gap | Requirement |
+|---|---|
+| Observe mode lets `deny` decisions through as well as `gate`; the spec keeps `deny` enforced | CORE-16 |
+| The address HMAC key is the session secret, with no rotation and no key ID on records | AUD-3 |
+| Audit records are neither chained nor in an append-only store | AUD-4 |
+| For allowed actions the record is written after the action runs; whether a failed write blocks gated actions is not yet checked | AUD-5 |
+| No documented retention period for audit records | AUD-6 |

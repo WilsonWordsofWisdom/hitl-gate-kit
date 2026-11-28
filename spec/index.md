@@ -10,8 +10,8 @@ Format: [design document](../docs/design.md), section 4. Sources: prototype cont
 
 | Level | Requires |
 |---|---|
-| **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 |
-| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; APR-6 (a different device whenever there is agent evidence); the APR-7 pending-approval cap; HGK-Audit |
+| **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; ACT-1; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 |
+| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3; APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; HGK-Audit (AUD-1 to AUD-6) |
 | **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v0.3) |
 
 ## HGK-Core
@@ -67,6 +67,33 @@ Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profi
 | [APR-10](HGK-Approver.md#apr-10-approval-page-hardening) | Approver | MUST | 1 | T8, SA-7, owner decision 2026-11-28 | `approver.page-headers`, `approver.csrf`, `approver.wrong-account-hidden`, `approver.unusual-characters-blocked` | `drop_page_headers`, `no_csrf`, `unusual_characters_allowed` |
 | [APR-11](HGK-Approver.md#apr-11-no-approval-method-downgrade) | Approver | MUST | 1 | SA-5 | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` | `accept_disallowed_profile` |
 
-## HGK-Actor, HGK-Audit and HGK-Rollout
+## HGK-Actor
 
-IDs are assigned with their normative text in the next K2 pull request (HGK-Actor, HGK-Audit, HGK-Rollout). HGK-Audit (Level 2) carries SA-11: keyed HMAC for network addresses, tamper-evident records, and a failed audit write blocking the gated action.
+Normative text: [HGK-Actor.md](HGK-Actor.md). The rest of HGK-Actor (signals, weights) is informative.
+
+| ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
+|---|---|---|---|---|---|---|
+| [ACT-1](HGK-Actor.md#act-1-unknown-by-default-requesters-cant-lower-their-class) | Actor | MUST | 1 | A1, A3 | `actor.default-unknown`, `actor.claims-cannot-lower` | `trust_client_class` |
+| [ACT-2](HGK-Actor.md#act-2-evidence-precedence) | Actor | MUST | 2 | A1, A2 | `actor.precedence` | `score_overrides_declaration` |
+| [ACT-3](HGK-Actor.md#act-3-escalate-only-within-a-session) | Actor | MUST | 2 | A2 | `actor.escalate-only` | `class_resets_per_request` |
+
+## HGK-Audit
+
+Normative text: [HGK-Audit.md](HGK-Audit.md). All of HGK-Audit is Level 2.
+
+| ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
+|---|---|---|---|---|---|---|
+| [AUD-1](HGK-Audit.md#aud-1-a-record-for-every-event-that-matters) | Audit | MUST | 2 | L1 | `audit.records-complete` | `skip_audit_on_decline` |
+| [AUD-2](HGK-Audit.md#aud-2-no-secrets-in-audit-records) | Audit | MUST | 2 | L1, architecture audit minimum | `audit.no-secrets` | `token_in_audit` |
+| [AUD-3](HGK-Audit.md#aud-3-network-addresses-as-keyed-hmacs) | Audit | MUST | 2 | D4, SA-11 | `audit.ip-not-reversible` | `plain_ip_hash` |
+| [AUD-4](HGK-Audit.md#aud-4-tamper-evident-records) | Audit | MUST | 2 | SA-11 | `audit.chain-verifies` (chained stores); assessor review (append-only stores) | `break_audit_chain` |
+| [AUD-5](HGK-Audit.md#aud-5-a-failed-audit-write-blocks-the-gated-action) | Audit | MUST; SHOULD (ungated `allow`) | 2 | SA-11 | `audit.write-failure-blocks` | `ignore_audit_failure` |
+| [AUD-6](HGK-Audit.md#aud-6-minimised-evidence-and-retention) | Audit | MUST | 2 | SA-11 | `audit.evidence-minimised`; retention reviewed by the assessor | `raw_signals_in_audit` |
+
+## HGK-Rollout
+
+[HGK-Rollout.md](HGK-Rollout.md) is informative and has no requirement IDs. Its one normative rule, the bounds on observe mode, is HGK-Core CORE-16.
+
+## Completeness check (K2 step 5)
+
+Every requirement ID above has a source and at least one conformance test. Two parts of requirements are checked by the assessor rather than by a test, because they can't be observed from outside: an append-only audit store (AUD-4) and the retention period (AUD-6). Tests that need a test-mode hook (CORE-3, POL-2, AUD-5) or are skipped unless configured (APR-6 `device` mode, APR-8, POL-2 without an engine) are noted in the specification.

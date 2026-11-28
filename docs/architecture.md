@@ -112,7 +112,7 @@ sequenceDiagram
 
 ## 4. Requirements the specification defines
 
-These IDs are proposals; each traces back to a prototype control or to a finding of the 2026-11-27 security review (SA-1 to SA-15, see [decisions.md](decisions.md)). The normative text is in [spec/](../spec/): [HGK-Core](../spec/HGK-Core.md), [HGK-Approver](../spec/HGK-Approver.md) and [HGK-Policy](../spec/HGK-Policy.md), traced in the [requirement index](../spec/index.md). Where a summary here and the specification differ, the specification wins.
+These IDs are proposals; each traces back to a prototype control or to a finding of the 2026-11-27 security review (SA-1 to SA-15, see [decisions.md](decisions.md)). The normative text is in [spec/](../spec/): [HGK-Core](../spec/HGK-Core.md), [HGK-Approver](../spec/HGK-Approver.md), [HGK-Policy](../spec/HGK-Policy.md), [HGK-Actor](../spec/HGK-Actor.md), [HGK-Audit](../spec/HGK-Audit.md) and [HGK-Rollout](../spec/HGK-Rollout.md), traced in the [requirement index](../spec/index.md). Where a summary here and the specification differ, the specification wins.
 
 ### 4.1 HGK-Core (normative)
 
@@ -176,8 +176,8 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 - **Policy (normative):** YAML or JSON with a JSON Schema: a `version`; `read_only` actions; per-action decisions for each actor class (`human`, `declared_agent`, `suspected_agent`, `unknown`); `critical` actions; gate settings (lifetime, allowed approver profiles per action, credential cooling-off period). Loaded at start-up, read-only; invalid policy stops start-up. AuthZEN mapping: subject = user plus actor class; action; resource = type plus ID; context = route and evidence.
   - **POL-1:** the start-up check refuses a policy in which, for any action that isn't read-only, the decision for `human`, `declared_agent` or `suspected_agent` is looser than the decision for `unknown` (strictness: `deny` > `gate` > `allow`). Actor classes come from evidence an agent may forge, so a class can make a decision stricter but never looser. The reserved actions `approver_credential_add`, `approver_credential_remove` and `recovery_change` (APR-9) must be listed as `critical`, and no actor class may `allow` them. (SA-2, SA-4)
   - **POL-2:** where an external policy decision point (an AuthZEN service, OPA, Cedar) is used, the gate applies the stricter of the local policy and the engine's answer; calls to the engine are authenticated; an engine error or timeout fails closed (CORE-3). (SA-10)
-- **Actor (mostly informative):** normative parts are the classes, the evidence precedence (protocol identity > self-declaration > behaviour score > default), **escalate-only** within a session, and detection **never loosens** a decision. Signals are informative, with an explicit warning that they may score 0 for modern agents.
-- **Audit (normative minimum):** a record for every decision, ticket change, approval, decline, redemption, denial and observe-mode decision. Never secrets, tokens, enrolment codes or assertions. Network addresses are stored as a keyed HMAC with a rotated key, never a plain hash (an IPv4 hash can be reversed). Records are tamper-evident (a hash chain or an append-only store). At Level 2 a failed audit write blocks the gated action. `evidence` is minimised, with data-protection and retention notes in the guide. (SA-11)
+- **Actor (mostly informative; ACT-1 to ACT-3):** normative parts are the classes, the evidence precedence (protocol identity > self-declaration > behaviour score > default), **escalate-only** within a session, and detection **never loosens** a decision. Signals are informative, with an explicit warning that they may score 0 for modern agents.
+- **Audit (normative, Level 2; AUD-1 to AUD-6):** a record for every decision, ticket change, approval, decline, redemption, denial and observe-mode decision. Never secrets, tokens, enrolment codes or assertions. Network addresses are stored as a keyed HMAC with a rotated key, never a plain hash (an IPv4 hash can be reversed). Records are tamper-evident (a hash chain or an append-only store). At Level 2 a failed audit write blocks the gated action. `evidence` is minimised, with data-protection and retention notes in the guide. (SA-11)
 - **Rollout (informative):** observe (time-boxed) → tune → freeze → enforce. Detection rates only reported after the freeze.
 
 ## 5. Data model
@@ -230,7 +230,10 @@ erDiagram
     string ticket_id
     string outcome
     string reason
+    string policy_version
     string ip_hmac "keyed HMAC, rotated key (SA-11)"
+    string ip_key_id
+    string prev_hash "when chained (AUD-4)"
   }
   POLICY {
     string version
