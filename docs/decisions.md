@@ -94,3 +94,29 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Why:** Owner decision (option B). The approval page is what the person trusts; if a value can be disguised, an approval of it means nothing. Blocking is the safest choice.
 **Trade-off accepted:** legitimate names in non-Latin scripts (Arabic, Hebrew, Greek, Cyrillic and others) will sometimes be blocked. The guide will cover how adopters tune what counts as confusable for their users.
 **Alternatives:** warn but allow approval (never blocks a real person, but the warning can be skimmed past); block only bidirectional-control characters and warn on confusables (fewer false blocks, more to specify).
+
+## 2026-11-28: Medium security findings SA-8 to SA-15 adopted
+
+**Decision:** All eight medium findings from the 2026-11-27 review are adopted (owner decision) and folded into the specification as it is written in K2:
+
+| Finding | Where it lands |
+|---|---|
+| SA-8, same-browser agents | APR-6 becomes a must at Level 2 whenever there is agent evidence; biometric user verification preferred |
+| SA-9, observe mode as a bypass | CORE-16: set only by configuration or deployment, never covers critical actions or credential management, audited and alerted |
+| SA-10, external policy engine | New POL-2: the stricter of local policy and engine wins; engine calls authenticated; errors fail closed |
+| SA-11, audit records | HGK-Audit: keyed HMAC for network addresses, tamper-evident records, a failed audit write blocks the action at Level 2 |
+| SA-12, prompt injection through messages | CORE-14: fixed templates, no user-controlled text, the approval summary never returned to the agent |
+| SA-13, stolen or passed-through tokens | CORE-10: token audience checked, no passthrough; sender-constrained tokens recommended, expected at Level 3 |
+| SA-14, approval flooding | New CORE-18 (a new ticket supersedes a pending one); APR-7 cap a must at Level 2; declines alert; CORE-15 groups IPv6 by /64 |
+| SA-15, guessing at the approval step | New CORE-19: a ticket is rejected after at most 5 failed approval attempts |
+
+**Choices made while writing HGK-Core** (open to owner review):
+
+- New behaviours get new IDs (CORE-18, CORE-19, POL-2) rather than extending existing ones, so each has its own test and fault switch. CORE-18 and CORE-19 are Level 2, with the other abuse limits.
+- The failed-attempt limit is "at most 5", a ceiling the deployment may lower.
+- In observe mode, `gate` decisions are recorded but not enforced, while `deny` decisions stay enforced: observe mode exists to tune approvals, not to open actions the policy never allows.
+- Status codes for `ticket_invalid` (`409`, or `404` for `not_found`) are proposed and confirmed with the schemas in K2.
+- Each requirement has its own heading so the index and the report can link to it (design.md section 4 updated).
+
+**Why:** Owner decision to fix these while the normative text is first written, which is cheaper than revising it after v0.1.
+**Impact:** the prototype will likely need more changes in K4 (ticket supersession, the attempt limit, message templates, audit HMAC and chaining).
