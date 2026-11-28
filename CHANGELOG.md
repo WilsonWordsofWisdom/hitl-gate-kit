@@ -11,3 +11,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - CI: Markdown lint, secret scan, dependency review and CodeQL analysis of workflows, with all actions pinned to commit SHAs.
 - Mockups of the conformance report and the reference approval page (`docs/mockups/`).
 - Specification: HGK-Core (CORE-1 to CORE-19, the gated response, hash computation), HGK-Approver (APR-1 to APR-11, WebAuthn profile), HGK-Policy (POL-1, POL-2, policy format, AuthZEN mapping), HGK-Actor (ACT-1 to ACT-3), HGK-Audit (AUD-1 to AUD-6), HGK-Rollout (informative) and the requirement index (`spec/`).
+- Schemas: JSON Schemas and an OpenAPI 3.1 description (`schemas/`), with a schema check in CI.

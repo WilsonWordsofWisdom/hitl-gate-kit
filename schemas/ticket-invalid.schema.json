@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK ticket_invalid outcome",
+  "description": "Body of a ticket_invalid response: status 409, or 404 for not_found (spec/HGK-Core.md section 5.2).",
+  "type": "object",
+  "required": ["status", "reason", "message_for_user"],
+  "properties": {
+    "status": { "const": "ticket_invalid" },
+    "reason": { "$ref": "common.schema.json#/$defs/invalidReason" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "ticket_id": { "$ref": "common.schema.json#/$defs/ticketId" },
+    "message_for_user": { "$ref": "common.schema.json#/$defs/messageForUser" }
+  }
+}

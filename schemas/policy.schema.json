@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK policy",
+  "description": "The policy file the gate decides from (spec/HGK-Policy.md section 1). Unknown fields are refused. Also encodes POL-1: no actor class looser than unknown, and the reserved credential actions present, critical and never allowed. Two start-up checks can't be expressed here and stay with the gate: read_only and actions don't overlap, and every critical action has an entry under actions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "read_only", "actions", "critical", "gate"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "read_only": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/actionName" }
+    },
+    "actions": {
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/actionName" },
+      "additionalProperties": { "$ref": "#/$defs/actionRow" },
+      "required": ["approver_credential_add", "approver_credential_remove", "recovery_change"],
+      "properties": {
+        "approver_credential_add": { "$ref": "#/$defs/reservedRow" },
+        "approver_credential_remove": { "$ref": "#/$defs/reservedRow" },
+        "recovery_change": { "$ref": "#/$defs/reservedRow" }
+      }
+    },
+    "critical": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/actionName" },
+      "allOf": [
+        { "contains": { "const": "approver_credential_add" } },
+        { "contains": { "const": "approver_credential_remove" } },
+        { "contains": { "const": "recovery_change" } }
+      ]
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ttl_seconds", "profiles"],
+      "properties": {
+        "ttl_seconds": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "profiles": { "$ref": "#/$defs/profiles" },
+        "action_profiles": {
+          "type": "object",
+          "propertyNames": { "$ref": "common.schema.json#/$defs/actionName" },
+          "additionalProperties": { "$ref": "#/$defs/profiles" }
+        },
+        "credential_cooling_off_seconds": { "type": "integer", "minimum": 0 },
+        "max_failed_attempts": {
+          "description": "Default 5. Values above 5 are not recommended (CORE-19).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 5
+        },
+        "max_pending": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "decline_cooldown_seconds": { "type": "integer", "minimum": 0 },
+        "cross_device": { "enum": ["session", "device"], "default": "session" }
+      }
+    }
+  },
+  "$defs": {
+    "decision": { "enum": ["allow", "gate", "deny"] },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["webauthn", "oidc", "ciba"] }
+    },
+    "actionRow": {
+      "description": "One decision per actor class. POL-1: no class looser than unknown (strictness deny > gate > allow).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["human", "declared_agent", "suspected_agent", "unknown"],
+      "properties": {
+        "human": { "$ref": "#/$defs/decision" },
+        "declared_agent": { "$ref": "#/$defs/decision" },
+        "suspected_agent": { "$ref": "#/$defs/decision" },
+        "unknown": { "$ref": "#/$defs/decision" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "unknown": { "const": "gate" } } },
+          "then": {
+            "properties": {
+              "human": { "enum": ["gate", "deny"] },
+              "declared_agent": { "enum": ["gate", "deny"] },
+              "suspected_agent": { "enum": ["gate", "deny"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "unknown": { "const": "deny" } } },
+          "then": {
+            "properties": {
+              "human": { "const": "deny" },
+              "declared_agent": { "const": "deny" },
+              "suspected_agent": { "const": "deny" }
+            }
+          }
+        }
+      ]
+    },
+    "reservedRow": {
+      "description": "Reserved credential and recovery actions (APR-9): no actor class may allow them.",
+      "allOf": [
+        { "$ref": "#/$defs/actionRow" },
+        {
+          "properties": {
+            "human": { "enum": ["gate", "deny"] },
+            "declared_agent": { "enum": ["gate", "deny"] },
+            "suspected_agent": { "enum": ["gate", "deny"] },
+            "unknown": { "enum": ["gate", "deny"] }
+          }
+        }
+      ]
+    }
+  }
+}

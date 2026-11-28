@@ -28,6 +28,23 @@ jobs:
         with:
           globs: "**/*.md"
 
+  schemas:
+    name: Schema check
+    runs-on: ubuntu-24.04 # Python 3.12, which the hashed requirements are resolved for
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install check-jsonschema (pinned and hashed)
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes --no-deps --only-binary=:all: -r .github/requirements/schema-check.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Check schemas, examples and the OpenAPI description
+        run: scripts/check-schemas.sh
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

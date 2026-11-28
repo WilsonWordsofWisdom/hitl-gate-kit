@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK common definitions",
+  "description": "Shared definitions for the HITL Gate Kit schemas (spec/HGK-Core.md section 5).",
+  "$defs": {
+    "ticketId": {
+      "description": "Ticket ID: at least 128 bits from a CSPRNG, base64url characters (CORE-6). A prefix such as hitl_ is allowed.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22,200}$"
+    },
+    "actionName": {
+      "description": "An action's name in the policy.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,99}$"
+    },
+    "messageForUser": {
+      "description": "Text for the person, built from a fixed template (CORE-14). Under 300 characters is recommended.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "ticketState": {
+      "enum": ["pending", "approved", "rejected", "expired", "consumed"]
+    },
+    "rejectReason": {
+      "enum": ["declined", "superseded", "too_many_attempts"]
+    },
+    "invalidReason": {
+      "enum": ["not_found", "wrong_session", "not_approved", "rejected", "expired", "consumed", "payload_mismatch"]
+    },
+    "retryHeader": {
+      "description": "Retry header name; the final name is confirmed in K2 step 7.",
+      "enum": ["HITL-Ticket", "X-HITL-Ticket"]
+    },
+    "confirmationCode": {
+      "description": "Random code without look-alike characters (no 0, O, 1, I or L), at least 4 characters, optionally grouped with hyphens (APR-7).",
+      "type": "string",
+      "pattern": "^[A-HJ-KM-NP-Z2-9]{2,}(-[A-HJ-KM-NP-Z2-9]{2,})*$",
+      "minLength": 4,
+      "maxLength": 16
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

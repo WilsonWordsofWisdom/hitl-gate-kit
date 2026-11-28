@@ -6,7 +6,7 @@ HGK-Policy defines the policy file the gate decides from (HGK-Core CORE-2), the 
 
 ## 1. The policy file
 
-A policy is a YAML or JSON document. Its JSON Schema is published in `schemas/` (K2). The gate:
+A policy is a YAML or JSON document. Its JSON Schema is [`schemas/policy.schema.json`](../schemas/policy.schema.json), which also encodes the checks of POL-1. The gate:
 
 - MUST load the policy at start-up and MUST NOT change it while running; a new policy needs a restart or redeployment;
 - MUST refuse to start if the policy is invalid against the schema or fails a check in section 2, and MUST NOT run with part of a policy;

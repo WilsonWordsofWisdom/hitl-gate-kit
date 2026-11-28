@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK ticket status",
+  "description": "Body of the ticket status endpoint (resume.poll), returned to the requester only (spec/HGK-Core.md section 5.3). No other fields are allowed: in particular, the approval summary is never returned to the requester (CORE-14).",
+  "type": "object",
+  "required": ["ticket_id", "state", "expires_at"],
+  "additionalProperties": false,
+  "properties": {
+    "ticket_id": { "$ref": "common.schema.json#/$defs/ticketId" },
+    "state": { "$ref": "common.schema.json#/$defs/ticketState" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "expires_at": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "reason": {
+      "description": "Why the ticket was rejected; null or absent otherwise.",
+      "anyOf": [{ "$ref": "common.schema.json#/$defs/rejectReason" }, { "type": "null" }]
+    }
+  },
+  "if": { "properties": { "state": { "const": "rejected" } } },
+  "then": { "required": ["reason"], "properties": { "reason": { "$ref": "common.schema.json#/$defs/rejectReason" } } }
+}
