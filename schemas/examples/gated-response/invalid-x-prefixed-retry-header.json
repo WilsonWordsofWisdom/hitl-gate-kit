@@ -1,0 +1,8 @@
+{
+  "status": "requires_human_approval",
+  "action": "pay_invoice",
+  "ticket_id": "hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex",
+  "continue_url": "https://app.example.org/approve/hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex",
+  "message_for_user": "This payment needs your approval.",
+  "resume": { "poll": "/api/hitl/hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex", "retry_with_header": "X-HITL-Ticket", "expires_at": "2026-11-29T14:12:00Z" }
+}

@@ -144,7 +144,7 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 - **Header:** `WWW-Authenticate: Bearer error="insufficient_user_authentication", acr_values="<deployment URN>"` (RFC 9470).
 - **Body** (JSON Schema in `schemas/`): `status: "requires_human_approval"`, `action`, `ticket_id`, `continue_url`, `message_for_user`, `resume { poll, retry_with_header, expires_at }`.
 - **Other outcomes:** `denied`, `rate_limited`, `ticket_invalid` with reason `not_found | wrong_session | not_approved | rejected | expired | consumed | payload_mismatch`.
-- **Retry:** `HITL-Ticket: <id>` header; `X-HITL-Ticket` accepted for compatibility; forms may send `hitl_ticket`. Header name confirmed in K2.
+- **Retry:** `HITL-Ticket: <id>` header; `X-HITL-Ticket` accepted for compatibility; forms may send `hitl_ticket`. Header name confirmed (decision 2026-11-29); the gated response names `HITL-Ticket`, and a request carrying both headers with different values is refused.
 - **Status endpoint:** `GET <poll>` returns the ticket state to its requester only.
 - **MCP profile:** the same body as a tool result, or MCP URL elicitation. Gated tools say so in their descriptions.
 - **Poppy profile (optional):** the ticket maps to an `operation`; the agent's own approval never completes a gated step.

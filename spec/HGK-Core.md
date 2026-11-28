@@ -279,7 +279,7 @@ Tickets of other requesters are not affected; floods spread across many sessions
 | `continue_url` | string (absolute `https` URL) | The approval page for this ticket, on a configured origin (CORE-13) |
 | `message_for_user` | string | Text for the person, under the rules of CORE-14 |
 | `resume.poll` | string (absolute URL, or a path on the service's origin) | The ticket status endpoint (section 5.3) |
-| `resume.retry_with_header` | string | The header to retry with: `HITL-Ticket` |
+| `resume.retry_with_header` | `"HITL-Ticket"` | The header to retry with (section 5.3) |
 | `resume.expires_at` | string (RFC 3339 date-time) | When the ticket expires (CORE-7) |
 | `confirmation_code` | string, optional | A short code the requesting screen shows, matching the one on the approval page (HGK-Approver APR-7) |
 
@@ -297,7 +297,7 @@ Each has a `status` field with the outcome name and a `message_for_user` under t
 
 ### 5.3 Retry and status
 
-- **Retry:** the requester retries the original request with the header `HITL-Ticket: <ticket_id>`. The gate SHOULD also accept `X-HITL-Ticket` for compatibility; a form MAY send a `hitl_ticket` field. (The header name is confirmed in K2 step 7.)
+- **Retry:** the requester retries the original request with the header `HITL-Ticket: <ticket_id>`, and `resume.retry_with_header` MUST be `HITL-Ticket`. The gate MUST accept `HITL-Ticket` and SHOULD also accept `X-HITL-Ticket` for compatibility with earlier clients; a form MAY send a `hitl_ticket` field. If a request carries more than one of these with different values, the gate MUST refuse it and MUST NOT redeem either ticket. (Decision 2026-11-29: the name follows RFC 6648, which advises against the `X-` prefix.)
 - **Status endpoint:** `GET <resume.poll>` returns the ticket's state (and its `reason` when `rejected`) to the requester only (CORE-4, CORE-10). Polling is the contract; a live stream MAY be offered as a convenience.
 
 ### 5.4 Profiles
@@ -326,6 +326,7 @@ The stored-state hash is computed the same way (steps 2, 5 and 6) over the store
 
 - RFC 2119 and RFC 8174: key words for requirement levels (BCP 14).
 - RFC 3339: date and time on the internet.
+- RFC 6648: deprecating the "X-" prefix.
 - RFC 7493: the I-JSON message format.
 - RFC 8785: JSON Canonicalization Scheme (JCS).
 - RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP).

@@ -204,3 +204,10 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 | The ticket status endpoint returns the approval `preview` to the requester | CORE-14 |
 | `rate_limited` has no `retry_after` field | HGK-Core 5.2 |
 | The retry header is `X-HITL-Ticket`; the spec's name is `HITL-Ticket` (to be settled in K2 step 7) | HGK-Core 5.3 |
+
+## 2026-11-29: The retry header is `HITL-Ticket` (K2 step 7)
+
+**Decision (owner, option A):** the retry header is `HITL-Ticket`. The gated response's `resume.retry_with_header` must name `HITL-Ticket`. Gates must accept `HITL-Ticket` and should also accept `X-HITL-Ticket` for compatibility with earlier clients. A request carrying both with different values is refused, and neither ticket is redeemed.
+**Why:** RFC 6648 advises against the `X-` prefix for new headers, and this header is meant to be shared across services. Accepting the old name keeps existing clients, such as agents built against the prototype, working.
+**Alternatives:** `X-HITL-Ticket` as the name (matches the prototype today, but against current IETF guidance).
+**Impact (K4):** the prototype changes `resume.retry_with_header` to `HITL-Ticket`, keeps accepting `X-HITL-Ticket`, and refuses conflicting headers. This replaces the K2 step 7 row in the 2026-11-29 schema entry's gap table.
