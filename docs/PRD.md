@@ -28,16 +28,16 @@ The kit is generic and sector-neutral. It is for any organisation that runs an o
 
 ## 4. Critical user journeys
 
-Each journey gets a Gherkin feature file in `docs/tests/` (to be written; see [implementation-plan.md](implementation-plan.md), K1).
+These are the journeys of using the kit, the same for every adopter; each adopter's own business journeys differ and are out of the kit's hands. Testing is traced through the **requirement index** (`spec/index.md`, K2), which links each requirement ID to its source and its conformance tests, rather than through per-journey Gherkin files (see [decisions.md](decisions.md), 2026-11-28). The last column says how each journey is checked.
 
-| ID | Journey | User | Done when |
-|---|---|---|---|
-| KJ1 | **Assess fit:** read the overview and threat model, choose the actions to gate | System owner | A list of gated actions, with a reason for each, drawn up using the guide's worksheet |
-| KJ2 | **Integrate** in your own stack, following the specification and guide | Developer | Every gated action goes through one enforcement point that issues tickets and accepts approvals |
-| KJ3 | **Prove conformance:** run the suite, get a report for the assessor | Tester, assessor | An HTML and JSON report showing pass, fail or skip for each requirement ID, at a stated HGK level |
-| KJ4 | **Roll out:** observe, tune, then enforce, with observe mode time-boxed | System owner, developer | Enforcement is on; observe mode was announced while it ran and ended within 24 hours |
-| KJ5 | **Test with live agents** using the playbook and results template | Tester | A results file for each agent and scenario, with ground truth and honest limitations |
-| KJ6 | **Operate and audit:** read approval records, handle incidents | Operator, auditor | Every gated decision, approval and redemption can be traced in audit records that hold no secrets |
+| ID | Journey | User | Done when | Checked by |
+|---|---|---|---|---|
+| KJ1 | **Assess fit:** read the overview and threat model, choose the actions to gate | System owner | A list of gated actions, with a reason for each, drawn up using the guide's worksheet | Guide read-through (K5) |
+| KJ2 | **Integrate** in your own stack, following the specification and guide | Developer | Every gated action goes through one enforcement point that issues tickets and accepts approvals | The prototype passes the suite (K4); `examples/express-minimal` passes it (v0.2) |
+| KJ3 | **Prove conformance:** run the suite, get a report for the assessor | Tester, assessor | An HTML and JSON report showing pass, fail or skip for each requirement ID, at a stated HGK level | The `broken-service` self-test in CI (K3) |
+| KJ4 | **Roll out:** observe, tune, then enforce, with observe mode time-boxed | System owner, developer | Enforcement is on; observe mode was announced while it ran and ended within 24 hours | CORE-16 conformance tests; guide read-through (K5) |
+| KJ5 | **Test with live agents** using the playbook and results template | Tester | A results file for each agent and scenario, with ground truth and honest limitations | Prototype Phase 6 runs (K0); guide read-through (K5) |
+| KJ6 | **Operate and audit:** read approval records, handle incidents | Operator, auditor | Every gated decision, approval and redemption can be traced in audit records that hold no secrets | HGK-Audit conformance tests (Level 2); guide read-through (K5) |
 
 ## 5. Success metrics and north star
 
@@ -98,7 +98,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 
 - **One developer.** v0.1 is about 4-6 weeks after the prerequisites (K0); v0.2 and v0.3 about 3-4 weeks each.
 - **Developed in public** under the MIT licence (owner decision, 2026-11-27). Everything pushed is published at once, so the repository never receives secrets, live test data, results files or unreviewed research notes.
-- **The licence for specification and guide text** must be chosen before the first content is pushed (K0).
+- **The licence for specification and guide text** must be chosen before anything beyond the planning docs is pushed (K0).
 - **Releases are human-gated,** never automatic on merge.
 - **Support is best effort** in v0.1, with no service level.
 
@@ -121,7 +121,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 | The suite passes faulty implementations | Every `broken-service` fault switch must make its matching test fail |
 | OIDC `nonce` binding or CIBA assumptions fail with real identity providers | Those profiles stay draft until validated with two providers; WebAuthn is the complete v0.1 profile |
 | Adopters treat detection as the control | HGK-Actor is informative; the guide's threat model says so plainly; Level 1 must be safe with every agent `unknown` |
-| Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | APR-6 and APR-7 are "should" in Level 2; the guide gives the options |
+| Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | APR-6 is required at Level 2 and APR-7 is recommended; the guide gives the options |
 | Developing in public exposes drafts and mistakes | Push only reviewed content; mark drafts; releases are reviewed and signed |
 | Live-agent evidence is thin (one agent tested live) | More Phase 6 runs before the guide (K0 step 2); the guide states limits honestly |
 | Supply-chain risk in a security kit | Pinned actions, provenance, SBOM, scans, human-gated releases |
@@ -130,4 +130,4 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 
 ## 11. Smallest valuable slice
 
-**HGK-Core plus the WebAuthn approver profile, with the conformance tests for them, run against both the prototype and `broken-service`.** That is enough for an organisation to build a Level 1 gate in any stack and prove it holds. The guide, Level 2 and Level 3 tests, and the SDK build on it.
+**HGK-Core and POL-1 plus the WebAuthn approver profile, with the conformance tests for them, run against both the prototype and `broken-service`.** That is enough for an organisation to build a Level 1 gate in any stack and prove it holds. The guide, Level 2 and Level 3 tests, and the SDK build on it.

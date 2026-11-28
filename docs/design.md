@@ -20,7 +20,7 @@ Baseline: Material Design 3 for layout, type, spacing and components; WCAG 2.2 A
 | Header | Kit and suite version, target base URL, date and time, config file hash, approver driver used |
 | **Verdict** | The highest HGK level achieved (or "Not conformant"), as the most prominent element on the page. Counts of pass, fail and skip |
 | Level summary | One row per level (1, 2, 3): achieved or not, and which requirement IDs blocked it |
-| Requirements table | One row per requirement ID: status, test names, short reason. Failures sorted first. Filter by status and by group (Core, Approver, Audit, MCP) |
+| Requirements table | One row per requirement ID: status, test names, short reason. Failures sorted first. Filter by status and by group (Core, Policy, Approver, Audit, MCP) |
 | Evidence detail | Expandable per test: request and response (secrets and tokens redacted), expected vs actual, timing |
 | Footer | How to reproduce: the exact `docker run` command and config used |
 
@@ -45,14 +45,14 @@ The gated response's `message_for_user` is read by an agent and often relayed to
 - **States what happens next:** the link, how long it is valid, and that nothing happens until they approve.
 - Plain language, under 300 characters; the specification includes a few example messages.
 
-## 3. Reference approval page (APR-4, APR-6, APR-7)
+## 3. Reference approval page (APR-4, APR-6, APR-7, APR-10)
 
 The adopter builds this page on their own origin. The guide gives a reference pattern; the conformance suite tests the behaviour, not the look.
 
 **Hierarchy:**
 1. **What you are approving,** from the ticket record (never from URL parameters): action, resource, the key values (amount, recipient, what will be deleted).
 2. **Confirmation code** matching the one shown where the request was made (APR-7).
-3. **Who asked and from where:** "Requested by an AI agent" when there is agent evidence; time of request; time left.
+3. **Who asked and from where:** "Requested by an AI agent" when there is agent evidence; time of request; time left; and the site's own origin, shown prominently so the person can check it (APR-4).
 4. **One primary action** ("Approve with passkey") and a clear secondary ("Decline").
 
 **States to design:** pending (default), approving (waiting for the authenticator), approved, declined, expired, already used, wrong account, rate limited, and a "use another device" state with a QR code when APR-6 applies. Each has a plain message and the next step.
@@ -62,6 +62,7 @@ The adopter builds this page on their own origin. The guide gives a reference pa
 ## 4. Specification and guide conventions
 
 - **Specification:** Markdown, one file per part. Each requirement is a numbered block starting with its ID in bold (**CORE-9**), using RFC 2119 keywords in capitals, followed by a "Rationale" line and a "Tested by" line naming conformance tests.
+- **Requirement index** (`spec/index.md`): the traceability record for the kit. One table row per requirement ID, with columns: ID, part (Core, Policy, Approver, Actor, Audit), keyword (MUST, SHOULD, MAY), HGK level, source (prototype control or security-review finding), conformance tests, and a `broken-service` fault switch where one applies. The conformance report links each requirement ID to its row.
 - **Guide:** task-led chapters (see the outline in [implementation-plan.md](implementation-plan.md), K5), each opening with who it is for and what you will have at the end. Code samples in Java, C#, Python and TypeScript as pseudocode plus each framework's own interception points.
 - **Status labels:** every profile and section is marked **Stable**, **Draft** or **Informative** at the top.
 - **Diagrams:** Mermaid in Markdown, so they render on GitHub and stay versionable.
