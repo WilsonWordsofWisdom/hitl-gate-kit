@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK denied outcome",
+  "description": "Body of a denied response, status 403 (spec/HGK-Core.md section 5.2).",
+  "type": "object",
+  "required": ["status", "message_for_user"],
+  "properties": {
+    "status": { "const": "denied" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "message_for_user": { "$ref": "common.schema.json#/$defs/messageForUser" }
+  }
+}

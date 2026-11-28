@@ -1,0 +1,22 @@
+# Invalid: see the file name.
+version: 7
+
+read_only: [list_invoices, get_invoice, get_approval_status]
+
+actions:
+  create_draft:               { human: allow, declared_agent: allow, suspected_agent: allow, unknown: allow }
+  pay_invoice:                { human: gate,  declared_agent: gate,  suspected_agent: gate,  unknown: gate }
+  delete_payee:               { human: gate,  declared_agent: gate,  suspected_agent: deny,  unknown: gate }
+  approver_credential_add:    { human: gate,  declared_agent: deny,  suspected_agent: deny,  unknown: gate }
+  recovery_change:            { human: gate,  declared_agent: deny,  suspected_agent: deny,  unknown: gate }
+
+critical: [pay_invoice, approver_credential_add, approver_credential_remove, recovery_change]
+
+gate:
+  ttl_seconds: 600
+  profiles: [webauthn]
+  credential_cooling_off_seconds: 86400
+  max_failed_attempts: 5
+  max_pending: 3
+  decline_cooldown_seconds: 120
+  cross_device: session

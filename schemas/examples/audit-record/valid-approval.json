@@ -1,0 +1,21 @@
+{
+  "ts": "2026-11-29T14:03:10Z",
+  "event": "ticket_approved",
+  "route": "/api/hitl/{ticket_id}/approve",
+  "action": "pay_invoice",
+  "resource": { "type": "invoice", "id": "INV-2041" },
+  "user_id": "user-0001",
+  "requester": "sess-example-01",
+  "actor_class": "declared_agent",
+  "actor_rule": "self_declaration",
+  "evidence": { "self_declared": true },
+  "decision": "gate",
+  "observe": false,
+  "policy_version": 7,
+  "ticket_id": "hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex",
+  "outcome": "executed",
+  "reason": "approved",
+  "ip_hmac": "example-hmac-value",
+  "ip_key_id": "ipkey-2026-11",
+  "prev_hash": "example-previous-record-hash"
+}

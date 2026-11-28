@@ -347,6 +347,7 @@ hitl-gate-kit/
   guide/                implementation guide
   docs/                 PRD, decisions, architecture, design, implementation plan
   .github/              CI (actions pinned to SHA), CODEOWNERS, templates
+  scripts/              repository checks (schema check)
   SECURITY.md  CONTRIBUTING.md  CHANGELOG.md  LICENSE (MIT: code, specification and guide text)
   .markdownlint-cli2.jsonc
 ```

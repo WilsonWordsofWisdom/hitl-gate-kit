@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK audit record",
+  "description": "One audit record (spec/HGK-Audit.md section 1). Extra fields are allowed, but never secrets (AUD-2) and never a network address in clear (AUD-3).",
+  "type": "object",
+  "required": ["ts", "event", "outcome"],
+  "properties": {
+    "ts": { "$ref": "common.schema.json#/$defs/dateTime" },
+    "event": {
+      "description": "Event types from AUD-1.",
+      "enum": [
+        "decision",
+        "ticket_created", "ticket_superseded", "ticket_approved", "ticket_rejected", "ticket_expired", "ticket_consumed",
+        "approval_attempt", "decline",
+        "redemption",
+        "rate_limited",
+        "observe_mode_on", "observe_mode_off",
+        "credential_added", "credential_removed", "recovery_changed",
+        "policy_loaded"
+      ]
+    },
+    "route": { "type": "string" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "resource": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": { "type": { "type": "string" }, "id": { "type": "string" } }
+    },
+    "user_id": { "type": ["string", "null"] },
+    "requester": {
+      "description": "Opaque ID of the session or OAuth client; never a token.",
+      "type": ["string", "null"]
+    },
+    "actor_class": { "enum": ["human", "declared_agent", "suspected_agent", "unknown", null] },
+    "actor_rule": { "type": ["string", "null"] },
+    "evidence": { "type": ["object", "null"] },
+    "decision": { "enum": ["allow", "gate", "deny", null] },
+    "observe": { "type": "boolean" },
+    "policy_version": { "type": ["integer", "null"], "minimum": 1 },
+    "ticket_id": { "anyOf": [{ "$ref": "common.schema.json#/$defs/ticketId" }, { "type": "null" }] },
+    "outcome": { "enum": ["executed", "blocked", "error"] },
+    "reason": { "type": ["string", "null"] },
+    "ip_hmac": { "type": "string" },
+    "ip_key_id": { "type": "string" },
+    "prev_hash": { "type": "string" },
+    "ip": false,
+    "ip_address": false,
+    "password": false,
+    "token": false,
+    "access_token": false,
+    "session_token": false,
+    "cookie": false,
+    "enrolment_code": false,
+    "assertion": false
+  },
+  "dependentRequired": { "ip_hmac": ["ip_key_id"] }
+}

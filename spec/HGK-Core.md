@@ -206,7 +206,7 @@ Tickets of other requesters are not affected; floods spread across many sessions
 
 #### CORE-12: The gated response
 
-**Level 1.** When the decision is `gate`, the gate MUST respond as described in section 5, and every other outcome (`denied`, `rate_limited`, `ticket_invalid`) MUST use the shapes defined there. Responses MUST validate against the JSON Schemas in `schemas/` (K2).
+**Level 1.** When the decision is `gate`, the gate MUST respond as described in section 5, and every other outcome (`denied`, `rate_limited`, `ticket_invalid`) MUST use the shapes defined there. Responses MUST validate against the JSON Schemas in [`schemas/`](../schemas/README.md).
 
 - **Rationale:** agents and clients need one predictable response to stop, show the person a link and resume.
 - **Source:** prototype requirements FR21, FR24.
@@ -278,7 +278,7 @@ Tickets of other requesters are not affected; floods spread across many sessions
 | `ticket_id` | string | The ticket ID (CORE-6) |
 | `continue_url` | string (absolute `https` URL) | The approval page for this ticket, on a configured origin (CORE-13) |
 | `message_for_user` | string | Text for the person, under the rules of CORE-14 |
-| `resume.poll` | string (URL) | The ticket status endpoint (section 5.3) |
+| `resume.poll` | string (absolute URL, or a path on the service's origin) | The ticket status endpoint (section 5.3) |
 | `resume.retry_with_header` | string | The header to retry with: `HITL-Ticket` |
 | `resume.expires_at` | string (RFC 3339 date-time) | When the ticket expires (CORE-7) |
 | `confirmation_code` | string, optional | A short code the requesting screen shows, matching the one on the approval page (HGK-Approver APR-7) |
@@ -293,7 +293,7 @@ Each has a `status` field with the outcome name and a `message_for_user` under t
 | `rate_limited` | `429`, with `Retry-After` | `retry_after` (seconds) |
 | `ticket_invalid` | `409` (`not_found`: `404`) | `reason`: `not_found`, `wrong_session`, `not_approved`, `rejected`, `expired`, `consumed` or `payload_mismatch` |
 
-*Note:* the outcome for "the action failed after the ticket was consumed" (CORE-17) is the service's own error response; its wording follows CORE-14. The status codes in this table are proposed and are confirmed with the schemas in K2.
+*Note:* the outcome for "the action failed after the ticket was consumed" (CORE-17) is the service's own error response; its wording follows CORE-14. The status codes in this table were confirmed with the schemas (2026-11-29).
 
 ### 5.3 Retry and status
 

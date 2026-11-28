@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK rate_limited outcome",
+  "description": "Body of a rate_limited response, status 429 with a Retry-After header (spec/HGK-Core.md section 5.2, CORE-15, APR-7).",
+  "type": "object",
+  "required": ["status", "message_for_user", "retry_after"],
+  "properties": {
+    "status": { "const": "rate_limited" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "message_for_user": { "$ref": "common.schema.json#/$defs/messageForUser" },
+    "retry_after": {
+      "description": "Seconds until a new request may succeed; matches the Retry-After header.",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

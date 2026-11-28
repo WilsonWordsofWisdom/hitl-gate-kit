@@ -1,0 +1,6 @@
+{
+  "status": "ticket_invalid",
+  "reason": "approved_elsewhere",
+  "ticket_id": "hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex",
+  "message_for_user": "This approval can't be used."
+}

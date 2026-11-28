@@ -1,0 +1,5 @@
+{
+  "status": "rate_limited",
+  "action": "pay_invoice",
+  "message_for_user": "Too many approval requests were made in a short time. Try again in a minute."
+}

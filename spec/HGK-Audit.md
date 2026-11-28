@@ -11,7 +11,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 | Field | Meaning |
 |---|---|
 | `ts` | Time of the event (RFC 3339, UTC) |
-| `event` | The event type (section 2, AUD-1) |
+| `event` | The event type (section 2, AUD-1); the values are listed in the [audit record schema](../schemas/audit-record.schema.json) |
 | `route` | The route template or MCP tool name |
 | `action` | The action's name in the policy |
 | `resource` | Resource type and ID |

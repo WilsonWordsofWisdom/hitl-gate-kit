@@ -1,0 +1,240 @@
+openapi: 3.1.0
+info:
+  title: HITL Gate Kit (HGK) endpoints
+  version: 0.1.0-draft
+  summary: The responses agents see from a gated action, the ticket status endpoint, and the approval endpoints.
+  description: |
+    Describes the HTTP contract in spec/HGK-Core.md section 5 and spec/HGK-Approver.md.
+    Paths are illustrative: each service uses its own routes. A gated action is any
+    state-changing route; the ticket status path is whatever the gated response's
+    `resume.poll` gives; the approval endpoints are called by the service's own
+    approval page.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://app.example.org
+    description: Placeholder for the service's own origin.
+tags:
+  - name: Gated action
+  - name: Ticket status
+  - name: Approval
+paths:
+  /{gated_action_path}:
+    post:
+      tags: [Gated action]
+      operationId: gatedAction
+      summary: Any state-changing action that passes the gate (CORE-1).
+      description: |
+        Without a ticket, a `gate` decision returns the gated response. Retrying with an
+        approved ticket in the `HITL-Ticket` header runs the action (CORE-9, CORE-17).
+        Other methods (PUT, PATCH, DELETE) behave the same.
+      parameters:
+        - name: gated_action_path
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/HitlTicket"
+        - $ref: "#/components/parameters/XHitlTicket"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The action ran (decision `allow`, or an approved ticket redeemed).
+        "202":
+          $ref: "#/components/responses/Gated"
+        "401":
+          $ref: "#/components/responses/Gated"
+        "403":
+          description: The gated response (default status), or `denied`.
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "gated-response.schema.json"
+                  - $ref: "denied.schema.json"
+        "404":
+          $ref: "#/components/responses/TicketNotFound"
+        "409":
+          $ref: "#/components/responses/TicketInvalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /hitl/tickets/{ticket_id}:
+    get:
+      tags: [Ticket status]
+      operationId: ticketStatus
+      summary: Ticket state, for the requester only (CORE-4, CORE-10).
+      parameters:
+        - $ref: "#/components/parameters/TicketIdPath"
+      responses:
+        "200":
+          description: The ticket's state. Never includes the approval summary (CORE-14).
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: "ticket-status.schema.json"
+        "401":
+          description: Not signed in.
+        "404":
+          description: Unknown ticket, or another requester's; the two look the same.
+  /approve/{ticket_id}/webauthn/options:
+    post:
+      tags: [Approval]
+      operationId: approvalOptions
+      summary: WebAuthn options for approving one ticket (HGK-Approver section 4.2).
+      parameters:
+        - $ref: "#/components/parameters/TicketIdPath"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Options with the ticket-bound challenge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [options, challenge_id]
+                properties:
+                  options:
+                    type: object
+                    description: PublicKeyCredentialRequestOptions, with userVerification required.
+                  challenge_id: { type: string }
+        "404":
+          description: Unknown ticket, or not the signed-in account holder's (APR-10).
+        "409":
+          description: The ticket is not pending, or the account has no usable credential.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /approve/{ticket_id}/approve:
+    post:
+      tags: [Approval]
+      operationId: approve
+      summary: Approve a ticket with an assertion (HGK-Approver section 4.3).
+      parameters:
+        - $ref: "#/components/parameters/TicketIdPath"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, response]
+              properties:
+                challenge_id: { type: string }
+                response:
+                  type: object
+                  description: The WebAuthn AuthenticationResponseJSON.
+      responses:
+        "200":
+          description: Approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { const: approved }
+        "400":
+          description: Refused; counts as a failed attempt (CORE-19).
+        "404":
+          description: Unknown ticket, or not the signed-in account holder's.
+        "409":
+          description: The ticket is no longer pending.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /approve/{ticket_id}/decline:
+    post:
+      tags: [Approval]
+      operationId: decline
+      summary: Decline a ticket (pending to rejected, reason declined).
+      parameters:
+        - $ref: "#/components/parameters/TicketIdPath"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Declined.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { const: rejected }
+        "404":
+          description: Unknown ticket, or not the signed-in account holder's.
+        "409":
+          description: The ticket is no longer pending.
+components:
+  parameters:
+    HitlTicket:
+      name: HITL-Ticket
+      in: header
+      required: false
+      description: The approved ticket's ID, to redeem it (HGK-Core section 5.3).
+      schema:
+        $ref: "common.schema.json#/$defs/ticketId"
+    XHitlTicket:
+      name: X-HITL-Ticket
+      in: header
+      required: false
+      description: Accepted for compatibility; the final header name is confirmed in K2 step 7.
+      schema:
+        $ref: "common.schema.json#/$defs/ticketId"
+    TicketIdPath:
+      name: ticket_id
+      in: path
+      required: true
+      schema:
+        $ref: "common.schema.json#/$defs/ticketId"
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Forgery protection for approval endpoints (APR-10).
+      schema: { type: string }
+  headers:
+    WwwAuthenticate:
+      description: RFC 9470 step-up challenge on the gated response.
+      schema:
+        type: string
+        pattern: '^Bearer error="insufficient_user_authentication"'
+  responses:
+    Gated:
+      description: The gated response, where the deployment uses 401 or 202 instead of 403.
+      headers:
+        WWW-Authenticate:
+          $ref: "#/components/headers/WwwAuthenticate"
+      content:
+        application/json:
+          schema:
+            $ref: "gated-response.schema.json"
+    TicketInvalid:
+      description: The supplied ticket can't be redeemed.
+      content:
+        application/json:
+          schema:
+            $ref: "ticket-invalid.schema.json"
+    TicketNotFound:
+      description: ticket_invalid with reason not_found.
+      content:
+        application/json:
+          schema:
+            $ref: "ticket-invalid.schema.json"
+    RateLimited:
+      description: Over a rate limit or the pending-approval cap.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 0 }
+      content:
+        application/json:
+          schema:
+            $ref: "rate-limited.schema.json"

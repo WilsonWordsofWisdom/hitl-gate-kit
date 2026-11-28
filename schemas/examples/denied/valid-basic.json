@@ -1,0 +1,5 @@
+{
+  "status": "denied",
+  "action": "update_contact",
+  "message_for_user": "This action can't be done from here, so nothing was changed. It is available on the site itself."
+}

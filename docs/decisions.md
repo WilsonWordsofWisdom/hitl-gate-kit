@@ -183,3 +183,24 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 | Audit records are neither chained nor in an append-only store | AUD-4 |
 | For allowed actions the record is written after the action runs; whether a failed write blocks gated actions is not yet checked | AUD-5 |
 | No documented retention period for audit records | AUD-6 |
+
+## 2026-11-29: Schemas, OpenAPI and the schema check in CI (K2 step 4)
+
+**Decision:** `schemas/` holds JSON Schemas (2020-12) for the gated response, `denied`, `rate_limited`, `ticket_invalid`, the ticket status endpoint, the policy and the audit record, plus an OpenAPI 3.1 description. A new CI job, "Schema check", runs `scripts/check-schemas.sh` on every pull request: every schema is valid, every valid example passes, every invalid example fails, and `openapi.yaml` is valid against the official OpenAPI 3.1 schema (vendored, with its hash checked).
+
+**Choices (open to owner review):**
+
+- **Tool:** `check-jsonschema` 0.39.0 (PyPI; maintained in the `python-jsonschema` GitHub organisation, published since 2021, about 4.4 million downloads a month). 0.40.0 was a day old, so the previous release is pinned. CI installs it and its 15 dependencies with `--require-hashes` from `.github/requirements/schema-check.txt`, every hash taken from PyPI and the resolved files checked against them. Dependabot proposes updates. Alternatives: `ajv-cli` (Node; older, and the Node toolchain arrives in K3) and Redocly CLI for OpenAPI (a second tool); either can replace this in K3 if a single toolchain is preferred.
+- **Status codes confirmed:** `ticket_invalid` is 409, or 404 for `not_found`; `rate_limited` is 429 with `Retry-After` and a `retry_after` field.
+- **POL-1 in the schema:** the policy schema encodes "no class looser than `unknown`" and the reserved actions (present, critical, never `allow`), so the suite can check an exported policy with the schema alone.
+- **Ticket status is strict:** its schema allows no extra fields, so an approval summary in the status response fails validation (CORE-14).
+- **`resume.poll`** may be a path on the service's origin as well as an absolute URL, as the prototype returns.
+- **No `$id` yet:** schemas refer to each other by relative file name; stable `$id` URLs are added at release (K6).
+
+**Prototype gaps found (for K4):**
+
+| Gap | Requirement |
+|---|---|
+| The ticket status endpoint returns the approval `preview` to the requester | CORE-14 |
+| `rate_limited` has no `retry_after` field | HGK-Core 5.2 |
+| The retry header is `X-HITL-Ticket`; the spec's name is `HITL-Ticket` (to be settled in K2 step 7) | HGK-Core 5.3 |

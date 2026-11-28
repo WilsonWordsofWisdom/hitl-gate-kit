@@ -1,9 +1,15 @@
-# Keeps the SHA-pinned GitHub Actions up to date. Each update arrives as a pull
-# request for the maintainer to review; nothing merges automatically.
+# Keeps the SHA-pinned GitHub Actions and the hashed CI tool requirements up to
+# date. Each update arrives as a pull request for the maintainer to review;
+# nothing merges automatically.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: pip
+    directory: /.github/requirements
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK gated response",
+  "description": "Body of the response when the decision is gate (spec/HGK-Core.md section 5.1, CORE-12).",
+  "type": "object",
+  "required": ["status", "action", "ticket_id", "continue_url", "message_for_user", "resume"],
+  "properties": {
+    "status": { "const": "requires_human_approval" },
+    "action": { "$ref": "common.schema.json#/$defs/actionName" },
+    "ticket_id": { "$ref": "common.schema.json#/$defs/ticketId" },
+    "continue_url": {
+      "description": "Approval page on a configured origin (CORE-13).",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "message_for_user": { "$ref": "common.schema.json#/$defs/messageForUser" },
+    "resume": {
+      "type": "object",
+      "required": ["poll", "retry_with_header", "expires_at"],
+      "properties": {
+        "poll": {
+          "description": "Ticket status endpoint: an absolute URL or a path on the service's origin.",
+          "type": "string",
+          "format": "uri-reference"
+        },
+        "retry_with_header": { "$ref": "common.schema.json#/$defs/retryHeader" },
+        "expires_at": { "$ref": "common.schema.json#/$defs/dateTime" }
+      }
+    },
+    "confirmation_code": { "$ref": "common.schema.json#/$defs/confirmationCode" }
+  }
+}
