@@ -120,3 +120,47 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 
 **Why:** Owner decision to fix these while the normative text is first written, which is cheaper than revising it after v0.1.
 **Impact:** the prototype will likely need more changes in K4 (ticket supersession, the attempt limit, message templates, audit HMAC and chaining).
+
+## 2026-11-29: HGK-Approver and HGK-Policy written; prototype gaps logged for K4
+
+**Decision:** `spec/HGK-Approver.md` (APR-1 to APR-11, WebAuthn profile Stable, OIDC step-up and CIBA Draft) and `spec/HGK-Policy.md` (policy format, POL-1, POL-2, AuthZEN mapping) are written. Choices made while writing them (open to owner review):
+
+- **POL-1 covers every actor class:** `suspected_agent` may not be looser than `unknown` either, not only `human` and `declared_agent`.
+- **Reserved action names:** `approver_credential_add`, `approver_credential_remove` and `recovery_change` must appear in every policy as `critical`, so POL-1 and APR-9 can be checked from the policy alone.
+- **WebAuthn challenge encoding** follows the prototype: `SHA-256(UTF-8(ticket_id "|" payload_hash "|" nonce))`, replacing the `‖` notation.
+- **APR-7:** the pending cap is at most 5 (3 recommended), and a request over it gets `rate_limited`. The confirmation code travels in a new optional `confirmation_code` field of the gated response (HGK-Core section 5.1). A decline raising an alert is a SHOULD, because it can't be tested from outside.
+- **APR-9:** the cooling-off period is a SHOULD (24 hours recommended); once a policy sets one, it is enforced.
+- **AuthZEN:** its yes/no `decision` maps to `deny` or `allow`, with `"hgk_decision": "gate"` in the response context meaning `gate`.
+- **Status labels:** the WebAuthn profile is "Stable" (the design document's vocabulary), not "Complete".
+
+**Prototype comparison (K2 step 2):** the prototype's passkey approval matches the WebAuthn profile: the ticket-bound challenge with a 128-bit single-use nonce, a 5-minute challenge bound to the approver's session, user verification, origin and RP ID checks, and the credential owner check. Its enrolment matches APR-5: 60-bit single-use enrolment codes stored as hashes, 15-minute lifetime, 5 wrong entries lock entry, a fresh sign-in, and no enrolment from an approval-only session. Gaps to close in K4:
+
+| Gap | Requirement |
+|---|---|
+| Adding or removing a passkey isn't a gated critical action; no change notices; no cooling-off period | APR-9 |
+| The policy lacks the reserved actions, so it now fails POL-1 (the 2026-11-27 note that it meets POL-1 predates the reserved actions) | POL-1 |
+| Tickets don't record allowed profiles or the policy version; profile names `passkey` and `device` map to `webauthn` | APR-11 |
+| No confirmation code, no pending cap (the phone page lists up to 20), no cool-down after a decline | APR-7 |
+| The other-device route exists but isn't required when there is agent evidence | APR-6 (Level 2) |
+| Failed approvals are limited per user and per address, not per ticket | CORE-19 |
+| Supersession is per web session, not per user, and doesn't apply to OAuth clients; an identical pending ticket is reused rather than replaced | CORE-18 |
+| Framing is blocked and approve and decline have CSRF protection, but `Referrer-Policy` is `strict-origin-when-cross-origin` (needs `no-referrer`), no `Cache-Control: no-store` was seen, and unusual-character blocking is not yet checked | APR-10 |
+| Policy fields differ: `gate.methods`, `human_fresh_auth_skip_seconds`; new `gate` settings missing | HGK-Policy section 1.1 |
+
+## 2026-11-29: How the prototype gaps are resolved
+
+**Decision (owner):** for each gap logged in the previous entry:
+
+| Gap | Resolution | Where |
+|---|---|---|
+| APR-9 | Adding or removing a passkey becomes a gated critical action approved with an existing passkey; change notices in-app and by email, recorded in the test-mode notification log; a "usable from" time on each passkey (24 hours in production, shortened in test mode) | Prototype, K4 |
+| POL-1 | The prototype's policy lists the three reserved actions as critical, once their routes are gated (APR-9) | Prototype, K4 |
+| APR-11 | Tickets record the allowed profiles and the policy version at creation, checked on approval; `passkey` and `device` renamed to `webauthn` | Prototype, K4 |
+| APR-7 | All three: a pending cap of 3 per user (`rate_limited` over it), a 2-minute cool-down after a decline, and a confirmation code on both screens | Prototype, K4 |
+| APR-6 | `session` mode: with agent evidence, approval in the requesting session is refused. The kit also defines an optional stricter `device` mode (only a cross-device authenticator: WebAuthn hybrid or a security key) with its own conformance test | Spec now; prototype `session` mode in K4 |
+| CORE-19 | A per-ticket failed-attempt count. The limit is set in the policy, default 5; deployments may change it to suit their system, values above 5 are not recommended and the report warns about them | Spec now; prototype in K4 |
+| CORE-18 | The spec follows the prototype: supersession per requester (session, or OAuth client plus user), and an identical pending request may reuse its ticket. The prototype adds the OAuth-client case | Spec now; prototype in K4 |
+| APR-10 | `Referrer-Policy: no-referrer` and `Cache-Control: no-store` on the approval page and its API routes; confirm `__Host-` and `SameSite=Strict` cookies; an in-house unusual-character check (bidirectional controls and mixed scripts, using Unicode script properties, no new dependency). The spec keeps "a CSP" without requiring `script-src` | Prototype, K4 |
+
+**Why:** each option was chosen after weighing its trade-offs (2026-11-29): the stronger fix where it is affordable, and the prototype's proven behaviour where it was the better design (CORE-18).
+**Trade-offs accepted:** `session` mode leaves the risk of an agent opening a second session in the same browser (stated in the guide); `device` mode excludes people without a second device unless the service offers a fallback; the in-house character check misses whole-script confusables (a word written entirely in look-alike letters); a configurable attempt limit lets deployments weaken CORE-19, made visible by the report warning.

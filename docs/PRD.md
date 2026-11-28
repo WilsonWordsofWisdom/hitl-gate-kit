@@ -62,7 +62,7 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 ### 6.2 In scope
 
 - The gate and tickets.
-- Approver requirements and profiles (WebAuthn complete in v0.1; OIDC step-up and CIBA marked draft).
+- Approver requirements and profiles (WebAuthn stable in v0.1; OIDC step-up and CIBA marked draft).
 - The policy format, with a mapping to OpenID AuthZEN.
 - Agent-facing responses for web, API and MCP; optionally Poppy.
 - Audit records.

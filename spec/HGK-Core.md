@@ -183,15 +183,20 @@ Where the requester authenticates with a bearer token, the gate MUST check that 
 
 #### CORE-18: A new ticket replaces a pending one
 
-**Level 2.** When the gate creates a ticket for the same user, action and resource as a ticket that is still `pending`, the earlier ticket MUST move to `rejected` with reason `superseded`. Only the newest ticket can then be approved.
+**Level 2.** When a requester (CORE-10: the same web session, or the same OAuth client acting for the same user) asks for an action on a resource while it already has a `pending` ticket for the same action and resource:
 
-- **Rationale:** a flood of identical requests otherwise leaves many approvals waiting, and a tired person may approve an old or wrong one ("overwhelming the human in the loop").
-- **Source:** security review SA-14 (OWASP agentic threat T10).
-- **Tested by:** `limits.pending-superseded`.
+1. if the request hash and stored-state hash are identical, the gate MAY return the existing ticket instead of creating a new one;
+2. otherwise the earlier ticket MUST move to `rejected` with reason `superseded`, and only the new ticket can be approved.
+
+Tickets of other requesters are not affected; floods spread across many sessions are bounded by the per-user pending cap (HGK-Approver APR-7).
+
+- **Rationale:** repeated requests otherwise leave many approvals waiting, and a tired person may approve an old or wrong one ("overwhelming the human in the loop"). Limiting supersession to one requester stops one session from cancelling another's approvals.
+- **Source:** security review SA-14 (OWASP agentic threat T10); prototype behaviour (owner decision 2026-11-29).
+- **Tested by:** `limits.pending-superseded`, `limits.identical-request-reused`.
 
 #### CORE-19: Limit on failed approval attempts
 
-**Level 2.** After at most 5 failed approval attempts on one ticket, the ticket MUST move to `rejected` with reason `too_many_attempts`, and a new request is needed. A failed attempt is any approval submission for the ticket that the approver refuses (a bad or replayed assertion, the wrong account, a profile the ticket doesn't allow, a credential in its cooling-off period).
+**Level 2.** After a set number of failed approval attempts on one ticket, the ticket MUST move to `rejected` with reason `too_many_attempts`, and a new request is needed. The number is set in the policy (`gate.max_failed_attempts`, HGK-Policy); the default is 5. A deployment MAY choose another value to suit its system; values above 5 are NOT RECOMMENDED, and the conformance report shows a warning for them. A failed attempt is any approval submission for the ticket that the approver refuses (a bad or replayed assertion, the wrong account, a profile the ticket doesn't allow, a credential in its cooling-off period).
 
 - **Rationale:** unbounded attempts at the approval step allow guessing and wear down the person.
 - **Source:** security review SA-15 (OWASP Transaction Authorization Cheat Sheet, section 2.4).
@@ -276,6 +281,7 @@ Where the requester authenticates with a bearer token, the gate MUST check that 
 | `resume.poll` | string (URL) | The ticket status endpoint (section 5.3) |
 | `resume.retry_with_header` | string | The header to retry with: `HITL-Ticket` |
 | `resume.expires_at` | string (RFC 3339 date-time) | When the ticket expires (CORE-7) |
+| `confirmation_code` | string, optional | A short code the requesting screen shows, matching the one on the approval page (HGK-Approver APR-7) |
 
 ### 5.2 Other outcomes
 

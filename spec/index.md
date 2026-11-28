@@ -37,29 +37,36 @@ Normative text: [HGK-Core.md](HGK-Core.md).
 | [CORE-15](HGK-Core.md#core-15-rate-limits) | Core | MUST | 2 | T9, SA-14 | `limits.ticket-creation-rate`, `limits.approval-attempt-rate` | `no_rate_limit` |
 | [CORE-16](HGK-Core.md#core-16-observe-mode-is-time-boxed-and-contained) | Core | MAY support; MUST when supported | 2 | C6, H6, SA-9 | `modes.observe-controls` | `observe_no_end`, `observe_via_request`, `observe_covers_critical` |
 | [CORE-17](HGK-Core.md#core-17-check-consume-and-run-as-one-unit) | Core | MUST | 1 | SA-1 | `tickets.atomic-consume` | `execute_outside_consume` |
-| [CORE-18](HGK-Core.md#core-18-a-new-ticket-replaces-a-pending-one) | Core | MUST | 2 | SA-14 | `limits.pending-superseded` | `no_supersede` |
+| [CORE-18](HGK-Core.md#core-18-a-new-ticket-replaces-a-pending-one) | Core | MUST | 2 | SA-14 | `limits.pending-superseded`, `limits.identical-request-reused` | `no_supersede` |
 | [CORE-19](HGK-Core.md#core-19-limit-on-failed-approval-attempts) | Core | MUST | 2 | SA-15 | `limits.failed-approval-attempts` | `no_attempt_limit` |
 
-## HGK-Policy and HGK-Approver
+## HGK-Policy
 
-Normative text follows in the next K2 pull request (`HGK-Policy.md`, `HGK-Approver.md`). Until then the summaries are in [architecture.md](../docs/architecture.md), section 4; tests and fault switches are added with the text.
+Normative text: [HGK-Policy.md](HGK-Policy.md).
 
 | ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
 |---|---|---|---|---|---|---|
-| POL-1 | Policy | MUST | 1 | SA-2, SA-4 | Planned | `accept_loose_policy` |
-| POL-2 | Policy | MUST | 1 | SA-10 | Planned | Planned |
-| APR-1 | Approver | MUST | 1 | W2 | Planned | Planned |
-| APR-2 | Approver | MUST | 1 | W1, W3 | Planned | `any_account_approval` |
-| APR-3 | Approver | MUST | 1 | W2 | Planned | Planned |
-| APR-4 | Approver | MUST | 1 | T8, W4, SA-6 | Planned | Planned |
-| APR-5 | Approver | MUST | 1 | W12, H1, SA-4 | Planned | `password_enrols_credential` |
-| APR-6 | Approver | SHOULD; MUST at Level 2 with agent evidence | 2 | H2, H3, SA-6, SA-8 | Planned | Planned |
-| APR-7 | Approver | SHOULD; cap MUST at Level 2 | 2 (cap) | H4, SA-14 | Planned | Planned |
-| APR-8 | Approver | MAY | – | H5 | Planned | – |
-| APR-9 | Approver | MUST | 1 | SA-4 | Planned | Planned |
-| APR-10 | Approver | MUST | 1 | T8, SA-7 | Planned | `drop_page_headers` |
-| APR-11 | Approver | MUST | 1 | SA-5 | Planned | `accept_disallowed_profile` |
+| [POL-1](HGK-Policy.md#pol-1-the-start-up-check-refuses-a-loosening-policy) | Policy | MUST | 1 | SA-2, SA-4 | `policy.export-valid`, `policy.no-class-looser-than-unknown`, `policy.reserved-actions-critical` | `accept_loose_policy`, `credential_actions_not_critical` |
+| [POL-2](HGK-Policy.md#pol-2-an-external-policy-engine-can-only-make-decisions-stricter) | Policy | MUST (when an engine is used) | 1 | SA-10 | `policy.engine-cannot-loosen`, `policy.engine-error-fails-closed` | `engine_can_loosen`, `engine_fail_open` |
+
+## HGK-Approver
+
+Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profile in v0.1; OIDC step-up and CIBA are Draft.
+
+| ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
+|---|---|---|---|---|---|---|
+| [APR-1](HGK-Approver.md#apr-1-approval-bound-to-this-ticket-and-payload) | Approver | MUST | 1 | W2 | `approver.binding`, `approver.payload-changed-after-challenge` | `challenge_not_bound` |
+| [APR-2](HGK-Approver.md#apr-2-the-account-holder-with-user-verification) | Approver | MUST | 1 | W1, W3 | `approver.account-holder-only`, `approver.user-verification-required` | `any_account_approval`, `skip_user_verification` |
+| [APR-3](HGK-Approver.md#apr-3-single-use-of-an-approval) | Approver | MUST | 1 | W2 | `approver.assertion-replay`, `approver.challenge-single-use` | `allow_assertion_replay` |
+| [APR-4](HGK-Approver.md#apr-4-summary-from-the-ticket-on-the-organisations-origin) | Approver | MUST | 1 | T8, W4, SA-6 | `approver.summary-from-ticket`, `approver.origin-shown` | `summary_from_url` |
+| [APR-5](HGK-Approver.md#apr-5-enrolling-an-approver-credential) | Approver | MUST | 1 | W12, H1, SA-4 | `approver.enrolment-password-only-refused`, `approver.enrolment-code-single-use`, `approver.enrolment-later-credential-gated` | `password_enrols_credential` |
+| [APR-6](HGK-Approver.md#apr-6-a-different-device-when-an-agent-may-be-in-the-browser) | Approver | SHOULD; MUST at Level 2 with agent evidence | 2 | H2, H3, SA-6, SA-8 | `approver.cross-device-session-mode`, `approver.cross-device-device-mode` (device mode only) | `same_session_with_agent_evidence`, `device_mode_accepts_platform` |
+| [APR-7](HGK-Approver.md#apr-7-approval-fatigue) | Approver | SHOULD; pending cap MUST at Level 2 | 2 (cap) | H4, SA-14 | `approver.confirmation-code`, `approver.pending-cap`, `approver.decline-cooldown` | `no_pending_cap` |
+| [APR-8](HGK-Approver.md#apr-8-attestation-policy) | Approver | MAY | – | H5 | `approver.attestation` | – |
+| [APR-9](HGK-Approver.md#apr-9-credential-management-and-recovery-are-gated) | Approver | MUST; SHOULD (cooling-off) | 1 | SA-4 | `approver.credential-change-gated`, `approver.credential-notice`, `approver.cooling-off` | `credential_change_not_gated`, `no_credential_notice`, `no_cooling_off` |
+| [APR-10](HGK-Approver.md#apr-10-approval-page-hardening) | Approver | MUST | 1 | T8, SA-7, owner decision 2026-11-28 | `approver.page-headers`, `approver.csrf`, `approver.wrong-account-hidden`, `approver.unusual-characters-blocked` | `drop_page_headers`, `no_csrf`, `unusual_characters_allowed` |
+| [APR-11](HGK-Approver.md#apr-11-no-approval-method-downgrade) | Approver | MUST | 1 | SA-5 | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` | `accept_disallowed_profile` |
 
 ## HGK-Actor, HGK-Audit and HGK-Rollout
 
-IDs are assigned with their normative text in the next K2 pull request. HGK-Audit (Level 2) carries SA-11: keyed HMAC for network addresses, tamper-evident records, and a failed audit write blocking the gated action.
+IDs are assigned with their normative text in the next K2 pull request (HGK-Actor, HGK-Audit, HGK-Rollout). HGK-Audit (Level 2) carries SA-11: keyed HMAC for network addresses, tamper-evident records, and a failed audit write blocking the gated action.

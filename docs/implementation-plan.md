@@ -39,9 +39,9 @@
 
 **Repo:** Kit + Prototype · **Effort:** about 1 week
 
-1. `spec/HGK-Core.md`: CORE-1 to CORE-19 and the gated response, with the medium security findings SA-8 to SA-15 folded in, in RFC 2119 language. → verify: each requirement has a rationale, a source (prototype control or security-review finding) and a planned test.
-2. `spec/HGK-Approver.md`: APR-1 to APR-11; WebAuthn profile complete; OIDC step-up and CIBA marked **Draft**. → verify: the WebAuthn profile matches what the prototype does, and each gap against APR-9 to APR-11 is logged for K4.
-3. `spec/HGK-Policy.md` with POL-1, POL-2 and the AuthZEN mapping; `spec/HGK-Actor.md`, `spec/HGK-Audit.md`, `spec/HGK-Rollout.md`. → verify: owner review.
+1. `spec/HGK-Core.md`: CORE-1 to CORE-19 and the gated response, with the medium security findings SA-8 to SA-15 folded in, in RFC 2119 language. → verify: each requirement has a rationale, a source (prototype control or security-review finding) and a planned test. **Done (2026-11-28, PR #5).**
+2. `spec/HGK-Approver.md`: APR-1 to APR-11; WebAuthn profile complete; OIDC step-up and CIBA marked **Draft**. → verify: the WebAuthn profile matches what the prototype does, and each gap against APR-9 to APR-11 is logged for K4. **Done (2026-11-29); gaps logged in decisions.md.**
+3. `spec/HGK-Policy.md` with POL-1, POL-2 and the AuthZEN mapping; `spec/HGK-Actor.md`, `spec/HGK-Audit.md`, `spec/HGK-Rollout.md`. → verify: owner review. **HGK-Policy done (2026-11-29); Actor, Audit and Rollout next.**
 4. `schemas/`: JSON Schemas for the gated response, `denied`, `rate_limited`, `ticket_invalid`, policy and audit record; OpenAPI 3.1 for the status endpoint, approval endpoints and gated-action responses. → verify: schemas validate the prototype's real responses (captured in its test environment, not committed if they carry run data).
 5. `spec/index.md`: requirement ID index tracing each ID to a prototype control or security-review finding, to its conformance tests and, where one applies, to a `broken-service` fault switch (format in [design.md](design.md) section 4). → verify: no ID without a source and a test.
 6. Run the prototype's `canonicalJson` against the RFC 8785 test vectors; log each difference as a decision. A fix in the prototype gets its own pull request and test. → verify: the check passes, or every difference is decided.
@@ -65,7 +65,7 @@
 **Repo:** Prototype + Kit · **Effort:** 2-3 days
 
 1. Prototype: add `hgk.config.yaml` and test-mode hooks (an enrolment code for a test passkey, a short ticket lifetime, an audit export, a policy export, a notification log), each off in production. → verify: prototype's own test suite still passes; hooks refuse to start in production.
-2. Run the suite against the prototype; fix differences on whichever side is wrong. → verify: **the prototype passes Level 2**; each difference logged as a decision.
+2. Run the suite against the prototype; fix differences on whichever side is wrong, starting with the gaps and resolutions logged in [decisions.md](decisions.md) on 2026-11-29. → verify: **the prototype passes Level 2**; each difference logged as a decision.
 3. Add the prototype as a CI target. → verify: a scheduled or manual CI job runs the suite against it.
 
 ## K5. Implementation guide v0.1
