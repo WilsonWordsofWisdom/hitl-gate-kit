@@ -14,33 +14,8 @@
 
 | # | Needed by | Decision | Status |
 |---|---|---|---|
-| O1 | Before anything beyond the planning docs is pushed | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Decided (2026-11-28):** MIT for everything |
-| O2 | Before anything beyond the planning docs is pushed | Confirm the right to publish this work | **Decided (2026-11-28):** confirmed |
-| O3 | K1 | Sign-off on PRD, architecture and design | **Decided (2026-11-28):** signed off as the baseline |
 | O4 | K3 | Container registry name for the suite image (`ghcr.io/<owner>/hgk-conformance`) | **Open** |
-| O5 | K5 | An outside developer to read through the guide | **Open** |
 | O6 | v0.2 | Two identity providers to validate the OIDC step-up profile | **Open** |
-
-## Timeline
-
-```mermaid
-gantt
-  dateFormat  YYYY-MM-DD
-  axisFormat  %d %b
-  section v0.1
-  K0 Prerequisites (owner)       :k0, 2026-11-30, 5d
-  K1 Foundations                 :k1, after k0, 3d
-  K2 Specification v0.1          :k2, after k1, 5d
-  K3 Conformance suite v0.1      :k3, after k2, 10d
-  K4 Validate against prototype  :k4, after k3, 3d
-  K5 Implementation guide v0.1   :k5, after k4, 8d
-  K6 Release v0.1                :k6, after k5, 2d
-  section Later
-  v0.2 Reference SDK             :v2, after k6, 18d
-  v0.3 Profiles                  :v3, after v2, 18d
-```
-
-Dates are illustrative (working days); K0 depends on owner time.
 
 ## K0. Prerequisites
 
@@ -54,7 +29,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 **Repo:** Kit · **Effort:** 2-3 days
 
 1. Living docs: `PRD.md`, `decisions.md`, `architecture.md`, `design.md`, this plan. → verify: owner sign-off (O3).
-2. ~~`docs/tests/KJ1…KJ6.feature`~~ Dropped (decision 2026-11-28): traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
+2. Traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
 3. Mockups of the conformance report and the reference approval page ([design.md](design.md) sections 1 and 3). → verify: owner sign-off.
 4. Repository hygiene: `SECURITY.md` (GitHub private vulnerability reporting), `CONTRIBUTING.md`, `CODEOWNERS`, `CHANGELOG.md`, issue and pull-request templates, `.gitignore` covering `.env`, results and reports. No `LICENSE-spec`: the MIT `LICENSE` covers code and text (O1). `.env.example` is added with the first component that reads environment variables. → verify: files present; nothing in the repository holds a real secret.
 5. CI skeleton: Markdown lint, secret scan (gitleaks), dependency review on pull requests, static analysis (CodeQL, scanning the workflows until there is code); all actions pinned to SHAs, with Dependabot proposing updates. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3, when there is something to check. → verify: CI green on a pull request.

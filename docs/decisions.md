@@ -87,3 +87,10 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Decision:** The K1 CI runs Markdown lint, a gitleaks secret scan, dependency review on pull requests, and CodeQL on the GitHub Actions workflows. Every action is pinned to a full commit SHA, and Dependabot proposes updates as pull requests. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3. Markdown lint uses the default rules except line length (MD013) and table pipe spacing (MD060), which are cosmetic.
 **Why:** CI that checks nothing real gives false assurance. Each check is added when there is something for it to check. CodeQL's `actions` language finds workflow injection and permission problems now, before any code exists.
 **Alternatives:** Semgrep (needs a separate rule set); adding Prettier now (would reformat every table in the docs for no gain).
+
+## 2026-11-28: Unusual characters on the approval page block approval
+
+**Decision:** When a user-controlled value in the approval summary holds bidirectional-control characters or confusable characters (letters from another script that look like Latin ones, or mixed scripts in one value), the approval page blocks approval. It shows why, marks the value, shows hidden characters visibly and gives the next step; declining stays available. K2 makes this normative in APR-10, which the architecture currently words as "neutralised or flagged".
+**Why:** Owner decision (option B). The approval page is what the person trusts; if a value can be disguised, an approval of it means nothing. Blocking is the safest choice.
+**Trade-off accepted:** legitimate names in non-Latin scripts (Arabic, Hebrew, Greek, Cyrillic and others) will sometimes be blocked. The guide will cover how adopters tune what counts as confusable for their users.
+**Alternatives:** warn but allow approval (never blocks a real person, but the warning can be skimmed past); block only bidirectional-control characters and warn on confusables (fewer false blocks, more to specify).
