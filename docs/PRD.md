@@ -97,8 +97,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 ## 8. Constraints
 
 - **One developer.** v0.1 is about 4-6 weeks after the prerequisites (K0); v0.2 and v0.3 about 3-4 weeks each.
-- **Developed in public** under the MIT licence (owner decision, 2026-11-27). Everything pushed is published at once, so the repository never receives secrets, live test data, results files or unreviewed research notes.
-- **The licence for specification and guide text** must be chosen before anything beyond the planning docs is pushed (K0).
+- **Developed in public** under the MIT licence, which covers the code and the specification and guide text (owner decisions, 2026-11-27 and 2026-11-28). Everything pushed is published at once, so the repository never receives secrets, live test data, results files or unreviewed research notes.
 - **Releases are human-gated,** never automatic on merge.
 - **Support is best effort** in v0.1, with no service level.
 

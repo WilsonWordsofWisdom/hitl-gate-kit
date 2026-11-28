@@ -25,6 +25,7 @@ Baseline: Material Design 3 for layout, type, spacing and components; WCAG 2.2 A
 | Footer | How to reproduce: the exact `docker run` command and config used |
 
 **Rules:**
+
 - **Status is never colour alone.** Each status has an icon and a word: ✓ Pass, ✗ Fail, – Skip.
 - **Skips are explained.** A skipped requirement says why (not configured, needs Level 3, manual driver not run) and counts against the level it belongs to.
 - **Redaction** in evidence: `Authorization`, cookies, `HITL-Ticket` values after use, enrolment codes and approval assertions are replaced with `[redacted]`.
@@ -39,6 +40,7 @@ Baseline: Material Design 3 for layout, type, spacing and components; WCAG 2.2 A
 The gated response's `message_for_user` is read by an agent and often relayed to the person. It must survive being read by a model without becoming an instruction to it.
 
 **Rules:**
+
 - **Declarative and addressed to the person.** "This payment needs your approval. Open the link to review and approve it." Not "Agent: stop and ask the user…".
 - **No imperatives aimed at models,** no "ignore", "you must", "as an AI". The suite lints for these, using the prototype's text lint.
 - **No secrets,** no ticket-redeeming tokens beyond the ticket ID, no personal data beyond what the person already sees.
@@ -50,6 +52,7 @@ The gated response's `message_for_user` is read by an agent and often relayed to
 The adopter builds this page on their own origin. The guide gives a reference pattern; the conformance suite tests the behaviour, not the look.
 
 **Hierarchy:**
+
 1. **What you are approving,** from the ticket record (never from URL parameters): action, resource, the key values (amount, recipient, what will be deleted).
 2. **Confirmation code** matching the one shown where the request was made (APR-7).
 3. **Who asked and from where:** "Requested by an AI agent" when there is agent evidence; time of request; time left; and the site's own origin, shown prominently so the person can check it (APR-4).

@@ -3,6 +3,7 @@
 **Prototype** means [systemsideHITL](https://github.com/WilsonWordsofWisdom/systemsideHITL). Each step ends with a check that proves it is done.
 
 **Rules throughout:**
+
 - Test-first for anything that enforces a requirement.
 - No secrets, live test data, results files or unreviewed research notes in this public repository.
 - Third-party GitHub Actions pinned to commit SHAs; every CI or build change flagged for owner review.
@@ -13,9 +14,9 @@
 
 | # | Needed by | Decision | Status |
 |---|---|---|---|
-| O1 | Before anything beyond the planning docs is pushed | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Open** |
-| O2 | Before anything beyond the planning docs is pushed | Confirm the right to publish this work | **Open** |
-| O3 | K1 | Sign-off on PRD, architecture and design | **Open** |
+| O1 | Before anything beyond the planning docs is pushed | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Decided (2026-11-28):** MIT for everything |
+| O2 | Before anything beyond the planning docs is pushed | Confirm the right to publish this work | **Decided (2026-11-28):** confirmed |
+| O3 | K1 | Sign-off on PRD, architecture and design | **Decided (2026-11-28):** signed off as the baseline |
 | O4 | K3 | Container registry name for the suite image (`ghcr.io/<owner>/hgk-conformance`) | **Open** |
 | O5 | K5 | An outside developer to read through the guide | **Open** |
 | O6 | v0.2 | Two identity providers to validate the OIDC step-up profile | **Open** |
@@ -45,7 +46,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 
 **Repo:** Owner, Prototype · **Effort:** owner time
 
-1. Decide O1 and O2 and log them in [decisions.md](decisions.md). → verify: decisions logged before anything beyond these planning docs is pushed.
+1. Decide O1 and O2 and log them in [decisions.md](decisions.md). → verify: decisions logged before anything beyond these planning docs is pushed. **Done (2026-11-28).**
 2. More Phase 6 runs in the prototype: Muse in enforce through to payment; prompts P2 and P3; the covert variant (`SELF_DECLARE_UI=off`); at least two more agents. → verify: results files merged in the prototype (they stay there; the guide uses summaries only).
 
 ## K1. Foundations
@@ -55,8 +56,8 @@ Dates are illustrative (working days); K0 depends on owner time.
 1. Living docs: `PRD.md`, `decisions.md`, `architecture.md`, `design.md`, this plan. → verify: owner sign-off (O3).
 2. ~~`docs/tests/KJ1…KJ6.feature`~~ Dropped (decision 2026-11-28): traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
 3. Mockups of the conformance report and the reference approval page ([design.md](design.md) sections 1 and 3). → verify: owner sign-off.
-4. Repository hygiene: `SECURITY.md` (GitHub private vulnerability reporting), `CONTRIBUTING.md`, `CODEOWNERS`, `CHANGELOG.md`, `LICENSE-spec` (from O1), issue and pull-request templates, `.gitignore` covering `.env`, results and reports. → verify: files present; `.env.example` holds placeholders only.
-5. CI skeleton: format, lint, Markdown and schema validation, secret scan (gitleaks), dependency review, static analysis (CodeQL or Semgrep); all actions pinned to SHAs. → verify: CI green on an empty pull request.
+4. Repository hygiene: `SECURITY.md` (GitHub private vulnerability reporting), `CONTRIBUTING.md`, `CODEOWNERS`, `CHANGELOG.md`, issue and pull-request templates, `.gitignore` covering `.env`, results and reports. No `LICENSE-spec`: the MIT `LICENSE` covers code and text (O1). `.env.example` is added with the first component that reads environment variables. → verify: files present; nothing in the repository holds a real secret.
+5. CI skeleton: Markdown lint, secret scan (gitleaks), dependency review on pull requests, static analysis (CodeQL, scanning the workflows until there is code); all actions pinned to SHAs, with Dependabot proposing updates. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3, when there is something to check. → verify: CI green on a pull request.
 6. Branch protection on `main` with required reviews; OpenSSF Scorecard. → verify: a direct push to `main` is refused.
 
 ## K2. Specification v0.1
@@ -97,6 +98,7 @@ Dates are illustrative (working days); K0 depends on owner time.
 **Repo:** Kit · **Effort:** 1-2 weeks
 
 Chapters in `guide/`:
+
 1. Overview, with a 2-minute version for decision-makers.
 2. Threat model: manipulated, over-reaching and covert agents; stolen sessions and tokens; same-browser approval (H2, H3); approval fatigue (H4); enrolment takeover (H1); misconfiguration (H6). Each mapped to requirements and residual risk.
 3. Choosing what to gate, with a decision worksheet, and why detection must not be the gate.
