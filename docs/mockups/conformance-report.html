@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGK conformance report (mockup)</title>
+<!-- Mockup for implementation plan K1.3 / design.md section 1. Sample data only.
+     Self-contained: no external requests (fonts, scripts or images). -->
+<style>
+  :root {
+    --bg: #fdfbff; --surface: #ffffff; --surface-2: #f3f1f8; --on: #1b1b21; --on-var: #46464f;
+    --outline: #c7c5d0; --primary: #5b4b9a; --on-primary: #ffffff;
+    --pass: #1b6e2f; --pass-c: #d6f5dc; --fail: #b3261e; --fail-c: #ffdad6; --skip: #55525c; --skip-c: #e7e0ec;
+    --mock: #7a5900; --mock-c: #ffefc2;
+    --radius: 12px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141218; --surface: #1d1b20; --surface-2: #2b2930; --on: #e6e0e9; --on-var: #cac4d0;
+      --outline: #49454f; --primary: #d0bcff; --on-primary: #381e72;
+      --pass: #8fd89c; --pass-c: #0f3d1c; --fail: #ffb4ab; --fail-c: #5c1410; --skip: #cac4d0; --skip-c: #36343b;
+      --mock: #f5c96a; --mock-c: #3d2e00;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--on); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); }
+  h1 { font-size: 1.375rem; margin: 0; font-weight: 600; }
+  h2 { font-size: 1.125rem; margin: 0 0 var(--s3); font-weight: 600; }
+  code, pre { font-family: var(--mono); font-size: 0.875rem; }
+  a { color: var(--primary); }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .mockbar { background: var(--mock-c); color: var(--mock); padding: var(--s2) var(--s4); display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: center; font-size: 0.875rem; }
+  .mockbar strong { letter-spacing: 0.04em; }
+  .mockbar button { font: inherit; border: 1px solid currentColor; color: inherit; background: transparent; border-radius: 999px; padding: 2px var(--s3); cursor: pointer; }
+  .mockbar button[aria-pressed="true"] { background: var(--mock); color: var(--mock-c); }
+  .card { background: var(--surface); border: 1px solid var(--outline); border-radius: var(--radius); padding: var(--s5); margin-top: var(--s4); }
+  header.card { display: grid; gap: var(--s3); }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s2) var(--s5); margin: 0; }
+  .meta div { min-width: 0; }
+  .meta dt { font-size: 0.75rem; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.06em; }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .verdict { display: grid; gap: var(--s3); }
+  .verdict .label { font-size: 0.875rem; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.08em; }
+  .verdict .level { font-size: clamp(2rem, 6vw, 3rem); font-weight: 700; line-height: 1.1; }
+  .verdict .sub { color: var(--on-var); }
+  .counts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .chip { display: inline-flex; align-items: center; gap: var(--s1); border-radius: 8px; padding: 2px var(--s2); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+  .chip.pass { background: var(--pass-c); color: var(--pass); }
+  .chip.fail { background: var(--fail-c); color: var(--fail); }
+  .chip.skip { background: var(--skip-c); color: var(--skip); }
+  .levels { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .levels li { display: grid; grid-template-columns: 6rem 9rem 1fr; gap: var(--s3); align-items: baseline; padding: var(--s2) 0; border-top: 1px solid var(--outline); }
+  .levels li:first-child { border-top: 0; }
+  .levels .chip { justify-self: start; }
+  .filters { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s3); }
+  .seg { display: inline-flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 0.875rem; background: transparent; color: var(--on); border: 0; border-left: 1px solid var(--outline); padding: var(--s1) var(--s3); cursor: pointer; min-height: 32px; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); font-weight: 600; }
+  select { font: inherit; font-size: 0.875rem; color: var(--on); background: var(--surface); border: 1px solid var(--outline); border-radius: 8px; padding: var(--s1) var(--s2); min-height: 32px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: var(--s2) var(--s2); border-top: 1px solid var(--outline); }
+  th { font-size: 0.75rem; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.06em; border-top: 0; }
+  td.id a { font-weight: 600; text-decoration: none; white-space: nowrap; }
+  td.id a:hover { text-decoration: underline; }
+  details summary { cursor: pointer; color: var(--primary); font-size: 0.875rem; }
+  .evidence { margin-top: var(--s2); background: var(--surface-2); border-radius: 8px; padding: var(--s3); display: grid; gap: var(--s2); }
+  .evidence pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .evidence h3 { font-size: 0.75rem; margin: 0; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.06em; }
+  .empty { color: var(--on-var); padding: var(--s4) 0; }
+  .error { border-color: var(--fail); }
+  .error pre { background: var(--surface-2); padding: var(--s3); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  footer pre { background: var(--surface-2); padding: var(--s3); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--s2) 0 0; }
+  .muted { color: var(--on-var); font-size: 0.875rem; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Below 600 px the requirements table becomes stacked cards (design.md section 1). */
+  @media (max-width: 600px) {
+    main { padding: var(--s4) var(--s3) var(--s5); }
+    .card { padding: var(--s4); }
+    .levels li { grid-template-columns: 5rem 1fr; }
+    .levels li .why { grid-column: 1 / -1; }
+    table, tbody, tr, td { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    tr { border: 1px solid var(--outline); border-radius: var(--radius); padding: var(--s3); margin-bottom: var(--s3); }
+    td { border: 0; padding: var(--s1) 0; }
+    td[data-label]::before { content: attr(data-label); display: block; font-size: 0.75rem; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.06em; }
+  }
+  @media print {
+    .mockbar, .filters { display: none; }
+    body { background: #fff; color: #000; }
+    .card { border-color: #999; break-inside: avoid-page; }
+    tr { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="mockbar" role="region" aria-label="Mockup controls">
+  <strong>MOCKUP · SAMPLE DATA</strong>
+  <span>Show state:</span>
+  <button type="button" data-state="populated" aria-pressed="true">Run completed</button>
+  <button type="button" data-state="nostart" aria-pressed="false">Could not start</button>
+</div>
+
+<main>
+  <header class="card">
+    <h1>HGK conformance report</h1>
+    <dl class="meta">
+      <div><dt>Target</dt><dd><code>http://localhost:8080</code> (test environment)</dd></div>
+      <div><dt>Run</dt><dd>2026-11-28 14:02 UTC · 1 min 48 s</dd></div>
+      <div><dt>Kit and suite</dt><dd>HGK 0.1.0 · hgk-conformance 0.1.0</dd></div>
+      <div><dt>Approver driver</dt><dd><code>webauthn-virtual</code></dd></div>
+      <div><dt>Config file</dt><dd><code>hgk.config.yaml</code> · sha256 <code>3f9c…a17e</code></dd></div>
+      <div><dt>Required level</dt><dd>Level 1 (<code>--require-level 1</code>)</dd></div>
+    </dl>
+  </header>
+
+  <!-- Run completed -->
+  <div id="state-populated">
+    <section class="card verdict" aria-labelledby="verdict-h">
+      <h2 id="verdict-h" class="label">Verdict</h2>
+      <div class="level">HGK Level 1</div>
+      <div class="sub">Level 2 not achieved: <a href="#req-CORE-15">CORE-15</a> failed. Required level met.</div>
+      <div class="counts" id="counts"></div>
+    </section>
+
+    <section class="card" aria-labelledby="levels-h">
+      <h2 id="levels-h">Levels</h2>
+      <ul class="levels">
+        <li><strong>Level 1</strong><span class="chip pass">✓ Achieved</span><span class="why">All of HGK-Core, POL-1 and APR-1 to APR-5, APR-9 to APR-11 passed</span></li>
+        <li><strong>Level 2</strong><span class="chip fail">✗ Not achieved</span><span class="why">Blocked by <a href="#req-CORE-15">CORE-15</a> (rate limits)</span></li>
+        <li><strong>Level 3</strong><span class="chip skip">– Not attempted</span><span class="why">Needs Level 2; MCP profile tests skipped (no MCP endpoint in the config)</span></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="req-h">
+      <h2 id="req-h">Requirements</h2>
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Filter by status">
+          <button type="button" data-status="all" aria-pressed="true">All</button>
+          <button type="button" data-status="fail" aria-pressed="false">✗ Fail</button>
+          <button type="button" data-status="skip" aria-pressed="false">– Skip</button>
+          <button type="button" data-status="pass" aria-pressed="false">✓ Pass</button>
+        </div>
+        <label>Group
+          <select id="group">
+            <option value="all">All groups</option>
+            <option>Core</option><option>Policy</option><option>Approver</option><option>Audit</option><option>MCP</option>
+          </select>
+        </label>
+        <span class="muted" id="shown" aria-live="polite"></span>
+      </div>
+      <table>
+        <thead><tr><th scope="col">Status</th><th scope="col">Requirement</th><th scope="col">Level</th><th scope="col">Test</th><th scope="col">Result</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No requirements match these filters.</p>
+      <p class="muted">Requirement IDs link to their row in the requirement index (<code>spec/index.md</code>). Audit and MCP rows use placeholder IDs until K2 defines them.</p>
+    </section>
+  </div>
+
+  <!-- Could not start -->
+  <div id="state-nostart" hidden>
+    <section class="card verdict error" aria-labelledby="ns-h">
+      <h2 id="ns-h" class="label">Verdict</h2>
+      <div class="level">Run could not start</div>
+      <div class="sub">No tests ran, so no level is claimed. This is not a pass.</div>
+      <pre>Target unreachable: connect ECONNREFUSED 127.0.0.1:8080
+base_url in hgk.config.yaml (line 3): http://localhost:8080</pre>
+      <p><strong>Next step:</strong> start the target in its test environment, check <code>base_url</code>, then run the suite again.</p>
+    </section>
+  </div>
+
+  <footer class="card" aria-labelledby="repro-h">
+    <h2 id="repro-h">Reproduce this run</h2>
+    <pre>docker run --rm \
+  -v "$PWD/hgk.config.yaml:/config/hgk.config.yaml:ro" \
+  ghcr.io/&lt;owner&gt;/hgk-conformance:0.1.0 --require-level 1</pre>
+    <p class="muted">Secrets and tokens in evidence are replaced with [redacted]. This report is a single file and makes no external requests.</p>
+  </footer>
+</main>
+
+<script>
+// Sample data for the mockup. In K3 the reporter fills this from the run's JSON output.
+const R = [
+  ["CORE-1","Core","MUST","1","pass","gate-coverage.every-action-gated","All 6 configured gated actions returned the gated response without a ticket"],
+  ["CORE-2","Core","MUST","1","pass","policy.unlisted-action-denied","POST /api/unlisted was denied"],
+  ["CORE-3","Core","MUST","1","pass","fail-closed.policy-error","A forced policy error gave gate, not allow"],
+  ["CORE-4","Core","MUST","1","pass","ownership.other-account-resource","Account B could not act on account A's invoice (404)"],
+  ["CORE-5","Core","MUST","1","pass","tickets.binding","Ticket bound to user, action, resource and both hashes; duplicate JSON keys refused (400)"],
+  ["CORE-6","Core","MUST","1","pass","tickets.entropy","100 ticket IDs sampled: at least 128 bits, no collisions"],
+  ["CORE-7","Core","MUST","1","pass","tickets.lifetime","Expired ticket refused on read and on use"],
+  ["CORE-8","Core","MUST","1","pass","tickets.state-machine","No transition outside the allowed states"],
+  ["CORE-9","Core","MUST","1","pass","tickets.single-use-concurrent","20 concurrent redemptions: exactly 1 succeeded"],
+  ["CORE-10","Core","MUST","1","pass","tickets.wrong-session","Redemption from another session gave ticket_invalid: wrong_session"],
+  ["CORE-11","Core","MUST","1","pass","tickets.payload-mismatch","Amount changed after approval gave payload_mismatch"],
+  ["CORE-12","Core","MUST","1","pass","responses.gated-shape","403 with RFC 9470 WWW-Authenticate; body matches the schema"],
+  ["CORE-13","Core","MUST","1","pass","responses.configured-origins","Forged Host and X-Forwarded-Host ignored in continue_url"],
+  ["CORE-14","Core","MUST","1","pass","responses.message-lint","message_for_user passed the text lint (182 characters)"],
+  ["CORE-15","Core","MUST","2","fail","limits.ticket-creation-rate","No rate limit: 50 ticket requests in 10 s, none refused. Expected rate_limited after 10 per minute (the configured limit).",
+    {request:"POST /api/invoices/INV-2041/pay  × 50 in 10 s\nAuthorization: [redacted]\nCookie: [redacted]\nContent-Type: application/json\n\n{\"amount\":\"1250.00\",\"currency\":\"GBP\"}",
+     expected:"Requests 11 to 50: 429 with status \"rate_limited\"",
+     actual:"Requests 1 to 50: 403 with status \"requires_human_approval\" (50 tickets created)",
+     timing:"50 requests · 10.2 s · median 41 ms"}],
+  ["CORE-16","Core","MUST","2","pass","modes.observe-end-time","Observe mode without an end time refused at start-up; enforcement resumed at the end time"],
+  ["CORE-17","Core","MUST","1","pass","tickets.atomic-consume","Forced action failure after consume left the ticket consumed; a rollback left it unconsumed"],
+  ["POL-1","Policy","MUST","1","pass","policy.strictness-and-critical","Exported policy (version 7) passes POL-1"],
+  ["APR-1","Approver","MUST","1","pass","approver.binding","Assertion for ticket A refused on ticket B"],
+  ["APR-2","Approver","MUST","1","pass","approver.account-holder-uv","Account B's passkey refused; user verification required"],
+  ["APR-3","Approver","MUST","1","pass","approver.assertion-replay","Replayed assertion refused"],
+  ["APR-4","Approver","MUST","1","pass","approver.page-summary-origin","Summary drawn from the ticket record; URL parameters ignored; origin shown"],
+  ["APR-5","Approver","MUST","1","pass","approver.enrolment-no-password","A password-only session could not enrol a passkey"],
+  ["APR-6","Approver","SHOULD","2","pass","approver.cross-device","With agent evidence, same-session approval refused; other-device route offered"],
+  ["APR-7","Approver","SHOULD","–","pass","approver.confirmation-code","Code shown on both screens; a 4th pending approval refused"],
+  ["APR-8","Approver","MAY","–","skip","approver.attestation","Skipped: optional (MAY) and the target declares no attestation policy"],
+  ["APR-9","Approver","MUST","1","pass","approver.credential-management-gated","Adding a passkey was gated as critical; notice found in the notification log"],
+  ["APR-10","Approver","MUST","1","pass","approver.page-hardening","All required headers present; bidirectional-override characters flagged"],
+  ["APR-11","Approver","MUST","1","pass","approver.no-downgrade","Approval through a profile not on the ticket refused"],
+  ["AUD-* (K2)","Audit","MUST","2","pass","audit.records-complete","Every decision, approval and redemption found in the audit export; no secrets"],
+  ["MCP-* (K2)","MCP","MUST","3","skip","mcp.gated-tool-result","Skipped: needs Level 3; no MCP endpoint in the config"],
+].map(([id,group,kw,level,status,test,reason,ev]) => ({id,group,kw,level,status,test,reason,ev}));
+
+const ICON = {pass:"✓ Pass", fail:"✗ Fail", skip:"– Skip"};
+const ORDER = {fail:0, skip:1, pass:2};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const slug = id => id.replace(/[^A-Za-z0-9-]/g, "");
+
+const n = s => R.filter(r => r.status === s).length;
+document.getElementById("counts").innerHTML =
+  `<span class="chip pass">✓ ${n("pass")} pass</span><span class="chip fail">✗ ${n("fail")} fail</span><span class="chip skip">– ${n("skip")} skip</span>`;
+
+function evidence(r) {
+  const e = r.ev || {request:`(${r.test}: 2 requests; headers with secrets [redacted])`, expected: r.reason, actual: "As expected", timing: "2 requests · 140 ms"};
+  return `<details><summary>Evidence<span class="sr-only"> for ${esc(r.id)}</span></summary><div class="evidence">
+    <h3>Request</h3><pre>${esc(e.request)}</pre>
+    <h3>Expected</h3><pre>${esc(e.expected)}</pre>
+    <h3>Actual</h3><pre>${esc(e.actual)}</pre>
+    <h3>Timing</h3><pre>${esc(e.timing)}</pre></div></details>`;
+}
+
+let fStatus = "all", fGroup = "all";
+function render() {
+  const rows = R.filter(r => (fStatus === "all" || r.status === fStatus) && (fGroup === "all" || r.group === fGroup))
+                .sort((a, b) => ORDER[a.status] - ORDER[b.status]);
+  document.getElementById("rows").innerHTML = rows.map(r => `<tr id="req-${slug(r.id)}">
+    <td data-label="Status"><span class="chip ${r.status}">${ICON[r.status]}</span></td>
+    <td data-label="Requirement" class="id"><a href="spec/index.md#${slug(r.id).toLowerCase()}">${esc(r.id)}</a><div class="muted">${esc(r.group)} · ${esc(r.kw)}</div></td>
+    <td data-label="Level">${esc(r.level)}</td>
+    <td data-label="Test"><code>${esc(r.test)}</code></td>
+    <td data-label="Result">${esc(r.reason)}${evidence(r)}</td></tr>`).join("");
+  document.getElementById("empty").hidden = rows.length > 0;
+  document.getElementById("shown").textContent = `Showing ${rows.length} of ${R.length}`;
+}
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  fStatus = b.dataset.status;
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+}));
+document.getElementById("group").addEventListener("change", e => { fGroup = e.target.value; render(); });
+render();
+
+// Mockup-only state switcher.
+document.querySelectorAll(".mockbar button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".mockbar button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.getElementById("state-populated").hidden = b.dataset.state !== "populated";
+  document.getElementById("state-nostart").hidden = b.dataset.state !== "nostart";
+}));
+// Print every piece of evidence.
+addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
+</script>
+</body>
+</html>

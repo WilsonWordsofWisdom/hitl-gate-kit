@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approve a payment (mockup)</title>
+<!-- Mockup for implementation plan K1.3 / design.md section 3: the reference approval
+     page pattern the guide recommends. Sample data only; "Example Org" and
+     app.example.org are placeholders. Self-contained: no external requests. -->
+<style>
+  :root {
+    --bg: #f6f5fa; --surface: #ffffff; --surface-2: #f0eef6; --on: #1b1b21; --on-var: #46464f;
+    --outline: #c7c5d0; --primary: #5b4b9a; --on-primary: #ffffff;
+    --ok: #1b6e2f; --ok-c: #d6f5dc; --bad: #b3261e; --bad-c: #ffdad6; --warn: #7a5900; --warn-c: #ffefc2;
+    --radius: 16px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141218; --surface: #1d1b20; --surface-2: #2b2930; --on: #e6e0e9; --on-var: #cac4d0;
+      --outline: #49454f; --primary: #d0bcff; --on-primary: #381e72;
+      --ok: #8fd89c; --ok-c: #0f3d1c; --bad: #ffb4ab; --bad-c: #5c1410; --warn: #f5c96a; --warn-c: #3d2e00;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--on); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .mockbar { background: var(--warn-c); color: var(--warn); padding: var(--s2) var(--s4); font-size: 0.875rem; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: center; }
+  .mockbar strong { letter-spacing: 0.04em; margin-right: var(--s2); }
+  .mockbar .group { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: center; width: 100%; }
+  .warning { display: grid; gap: var(--s1); background: var(--warn-c); color: var(--on); border-left: 4px solid var(--warn); border-radius: 8px; padding: var(--s3) var(--s4); margin-bottom: var(--s4); }
+  .warning strong { color: var(--warn); }
+  mark.flag { background: var(--warn-c); color: var(--on); outline: 2px solid var(--warn); border-radius: 4px; padding: 0 2px; }
+  mark.flag code { font-family: var(--mono); font-size: 0.875em; color: var(--warn); font-weight: 700; }
+  .field { display: grid; gap: var(--s1); margin-bottom: var(--s4); }
+  .field label { font-weight: 600; }
+  .field input { font: inherit; font-family: var(--mono); font-size: 1.25rem; letter-spacing: 0.15em; color: var(--on); background: var(--surface); border: 1px solid var(--outline); border-radius: 8px; padding: var(--s2) var(--s3); min-height: 48px; }
+  .email { border: 1px solid var(--outline); border-radius: 12px; overflow: hidden; }
+  .email .head { background: var(--surface-2); padding: var(--s3) var(--s4); font-size: 0.875rem; color: var(--on-var); display: grid; gap: 2px; }
+  .email .body { padding: var(--s4); display: grid; gap: var(--s3); }
+  .email .body p { margin: 0; }
+  .banner { display: flex; gap: var(--s3); align-items: flex-start; background: var(--warn-c); color: var(--on); border-radius: 12px; padding: var(--s3) var(--s4); margin-bottom: var(--s5); }
+  .banner .i { color: var(--warn); font-weight: 700; }
+  .banner p { margin: 0; }
+  .placeholder { display: grid; gap: var(--s2); }
+  .placeholder div { height: 14px; border-radius: 7px; background: var(--surface-2); }
+  .mockbar button { font: inherit; font-size: 0.8125rem; border: 1px solid currentColor; color: inherit; background: transparent; border-radius: 999px; padding: 1px var(--s3); cursor: pointer; }
+  .mockbar button[aria-pressed="true"] { background: var(--warn); color: var(--warn-c); }
+  .origin { background: var(--surface); border-bottom: 1px solid var(--outline); padding: var(--s3) var(--s4); display: flex; justify-content: center; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+  .origin .org { font-weight: 600; }
+  .origin .url { font-family: var(--mono); font-size: 1rem; font-weight: 600; background: var(--surface-2); border-radius: 8px; padding: 2px var(--s2); }
+  main { max-width: 520px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); }
+  .card { background: var(--surface); border: 1px solid var(--outline); border-radius: var(--radius); padding: var(--s5); }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 var(--s4); font-weight: 600; }
+  h1:focus { outline: none; }
+  dl.summary { margin: 0 0 var(--s4); display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); }
+  dl.summary dt { color: var(--on-var); }
+  dl.summary dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  dl.summary dd.amount { font-size: 1.5rem; line-height: 1.2; }
+  .code { display: grid; gap: var(--s1); background: var(--surface-2); border-radius: 12px; padding: var(--s3) var(--s4); margin-bottom: var(--s4); }
+  .code .label { font-size: 0.875rem; color: var(--on-var); }
+  .code .value { font-family: var(--mono); font-size: 1.75rem; font-weight: 700; letter-spacing: 0.2em; }
+  .who { list-style: none; padding: 0; margin: 0 0 var(--s5); display: grid; gap: var(--s1); color: var(--on-var); font-size: 0.9375rem; }
+  .badge { display: inline-flex; gap: var(--s1); align-items: center; background: var(--warn-c); color: var(--warn); border-radius: 8px; padding: 2px var(--s2); font-weight: 600; font-size: 0.875rem; }
+  .actions { display: grid; gap: var(--s3); }
+  .btn { font: inherit; font-weight: 600; min-height: 48px; border-radius: 999px; padding: var(--s2) var(--s5); cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); }
+  .btn.primary { background: var(--primary); color: var(--on-primary); border: 0; }
+  .btn.secondary { background: transparent; color: var(--primary); border: 1px solid var(--outline); }
+  .btn[disabled] { opacity: 0.6; cursor: default; }
+  .links { margin-top: var(--s4); display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: 0.9375rem; }
+  a { color: var(--primary); }
+  .result { display: grid; gap: var(--s3); }
+  .result .icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; }
+  .ok .icon { background: var(--ok-c); color: var(--ok); }
+  .bad .icon { background: var(--bad-c); color: var(--bad); }
+  .neutral .icon { background: var(--surface-2); color: var(--on-var); }
+  .result p { margin: 0; }
+  .spinner { width: 20px; height: 20px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-right-color: currentColor; opacity: 0.6; } }
+  .qr { display: grid; justify-items: center; gap: var(--s2); margin: var(--s2) 0 var(--s4); }
+  .qr svg { width: 192px; height: 192px; background: #fff; padding: 8px; border-radius: 8px; }
+  .muted { color: var(--on-var); font-size: 0.875rem; }
+  .note { margin-top: var(--s5); }
+  [hidden] { display: none !important; }
+  @media (max-width: 400px) { dl.summary { grid-template-columns: 1fr; gap: 0; } dl.summary dd { margin-bottom: var(--s2); } .card { padding: var(--s4); } }
+</style>
+</head>
+<body>
+<div class="mockbar" role="region" aria-label="Mockup controls">
+  <strong>MOCKUP · SAMPLE DATA</strong>
+  <span class="group" role="group" aria-label="Approval page states">
+    <span>Approval page:</span>
+    <button type="button" data-state="pending" aria-pressed="true">Pending</button>
+    <button type="button" data-state="approving" aria-pressed="false">Approving</button>
+    <button type="button" data-state="approved" aria-pressed="false">Approved</button>
+    <button type="button" data-state="declined" aria-pressed="false">Declined</button>
+    <button type="button" data-state="expired" aria-pressed="false">Expired</button>
+    <button type="button" data-state="used" aria-pressed="false">Already used</button>
+    <button type="button" data-state="wrong" aria-pressed="false">Wrong account</button>
+    <button type="button" data-state="limited" aria-pressed="false">Rate limited</button>
+    <button type="button" data-state="toomany" aria-pressed="false">Too many waiting</button>
+    <button type="button" data-state="cooldown" aria-pressed="false">Wait after declining</button>
+    <button type="button" data-state="newkey" aria-pressed="false">New passkey waiting period</button>
+    <button type="button" data-state="unusual" aria-pressed="false">Blocked: unusual characters</button>
+    <button type="button" data-state="device" aria-pressed="false">Use another device</button>
+  </span>
+  <span class="group" role="group" aria-label="Related screens">
+    <span>Related screens:</span>
+    <button type="button" data-state="enrol" aria-pressed="false">Add first passkey</button>
+    <button type="button" data-state="notice" aria-pressed="false">Passkey change notice</button>
+    <button type="button" data-state="observe" aria-pressed="false">Observe-mode banner</button>
+  </span>
+</div>
+
+<!-- APR-4: the site's own origin, shown prominently so the person can check it. -->
+<div class="origin" role="note" aria-label="Site address">
+  <span class="org">Example Org</span>
+  <span class="muted">Check this address:</span>
+  <span class="url">app.example.org</span>
+</div>
+
+<main>
+  <div class="card">
+
+    <!-- Pending (default). Summary comes from the ticket record, never from URL parameters (APR-4). -->
+    <section data-view="pending">
+      <h1 tabindex="-1">Approve this payment?</h1>
+      <dl class="summary">
+        <dt>Action</dt><dd>Pay an invoice</dd>
+        <dt>Amount</dt><dd class="amount">£1,250.00</dd>
+        <dt>To</dt><dd>Northwind Supplies Ltd</dd>
+        <dt>Invoice</dt><dd>INV-2041</dd>
+        <dt>From account</dt><dd>Business current ••4821</dd>
+      </dl>
+      <div class="code" aria-label="Confirmation code K7 4 2">
+        <span class="label">Confirmation code. It should match the code shown where the request was made (APR-7).</span>
+        <span class="value" aria-hidden="true">K7-42</span>
+      </div>
+      <ul class="who">
+        <li><span class="badge">◆ Requested by an AI agent</span></li>
+        <li>Requested today at 14:02</li>
+        <li id="timeleft">Time left: 9 minutes</li>
+      </ul>
+      <div class="actions">
+        <button type="button" class="btn primary" data-go="approving">Approve with passkey</button>
+        <button type="button" class="btn secondary" data-go="declined">Decline</button>
+      </div>
+      <div class="links">
+        <a href="#" data-go="device">Use another device</a>
+        <a href="#">Can't use your passkey?</a>
+      </div>
+      <!-- APR-11: only the approver profiles recorded on the ticket are offered. -->
+      <p class="muted note">Only a passkey can approve this request. Nothing happens until you approve. If you didn't ask for this, decline it.</p>
+    </section>
+
+    <section data-view="approving" hidden>
+      <h1 tabindex="-1">Confirm with your passkey</h1>
+      <div class="result neutral" role="status">
+        <div class="icon"><span class="spinner" aria-hidden="true"></span></div>
+        <p>Follow the prompt from your device to approve paying £1,250.00 to Northwind Supplies Ltd.</p>
+      </div>
+      <div class="actions" style="margin-top: var(--s5)">
+        <button type="button" class="btn secondary" data-go="pending">Cancel</button>
+      </div>
+      <div class="links"><a href="#">Can't use your passkey?</a></div>
+    </section>
+
+    <section data-view="approved" hidden>
+      <div class="result ok">
+        <div class="icon" aria-hidden="true">✓</div>
+        <h1 tabindex="-1">Payment approved</h1>
+        <p>You approved paying £1,250.00 to Northwind Supplies Ltd. Go back to where you made the request; it will go ahead from there.</p>
+        <p class="muted">This approval can be used once, for this payment only.</p>
+      </div>
+    </section>
+
+    <section data-view="declined" hidden>
+      <div class="result neutral">
+        <div class="icon" aria-hidden="true">✕</div>
+        <h1 tabindex="-1">Payment declined</h1>
+        <p>Nothing was paid. If you didn't make this request, <a href="#">review your account's recent activity</a>.</p>
+      </div>
+    </section>
+
+    <section data-view="expired" hidden>
+      <div class="result neutral">
+        <div class="icon" aria-hidden="true">⌛</div>
+        <h1 tabindex="-1">This request has expired</h1>
+        <p>It expired at 14:12. Nothing was paid. To go ahead, make the request again from where you started.</p>
+      </div>
+    </section>
+
+    <section data-view="used" hidden>
+      <div class="result neutral">
+        <div class="icon" aria-hidden="true">✓</div>
+        <h1 tabindex="-1">This request has already been used</h1>
+        <p>It was approved and has gone ahead. An approval can only be used once. To do it again, start a new request.</p>
+      </div>
+    </section>
+
+    <!-- APR-10: only the ticket's account holder can view it, so no summary is shown here. -->
+    <section data-view="wrong" hidden>
+      <div class="result bad">
+        <div class="icon" aria-hidden="true">!</div>
+        <h1 tabindex="-1">You can't view this request</h1>
+        <p>It belongs to a different account. Sign out, then sign in as the account holder to review it.</p>
+      </div>
+      <div class="actions" style="margin-top: var(--s5)">
+        <a class="btn secondary" href="#">Sign out</a>
+      </div>
+    </section>
+
+    <section data-view="limited" hidden>
+      <div class="result bad">
+        <div class="icon" aria-hidden="true">!</div>
+        <h1 tabindex="-1">Too many attempts</h1>
+        <p>For your security, approvals are paused for this account. Try again in 5 minutes. Nothing was paid.</p>
+      </div>
+    </section>
+
+    <!-- APR-6: approve on a different device, which shows the same summary and code. -->
+    <section data-view="device" hidden>
+      <h1 tabindex="-1">Approve on another device</h1>
+      <p>Scan this code with your phone's camera. It opens this request on <strong>app.example.org</strong>, where you can check the details and approve with your passkey.</p>
+      <div class="qr">
+        <svg id="qr" viewBox="0 0 25 25" role="img" aria-label="QR code (placeholder in this mockup)"></svg>
+        <span class="muted">Placeholder QR code</span>
+      </div>
+      <div class="code" aria-label="Confirmation code K7 4 2">
+        <span class="label">Your phone should show this confirmation code</span>
+        <span class="value" aria-hidden="true">K7-42</span>
+      </div>
+      <p class="muted">Time left: 9 minutes. Waiting for approval on your other device…</p>
+      <div class="actions"><button type="button" class="btn secondary" data-go="pending">Back</button></div>
+    </section>
+
+    <!-- APR-7: limit on pending approvals. -->
+    <section data-view="toomany" hidden>
+      <div class="result bad">
+        <div class="icon" aria-hidden="true">!</div>
+        <h1 tabindex="-1">Too many requests waiting</h1>
+        <p>You already have 3 requests waiting for approval, which is the most allowed at once. Approve or decline one of them first. Nothing was paid.</p>
+      </div>
+      <div class="actions" style="margin-top: var(--s5)">
+        <a class="btn secondary" href="#">See waiting requests</a>
+      </div>
+    </section>
+
+    <!-- APR-7: cool-down after a decline. -->
+    <section data-view="cooldown" hidden>
+      <div class="result neutral">
+        <div class="icon" aria-hidden="true">⏸</div>
+        <h1 tabindex="-1">New requests are paused</h1>
+        <p>You declined a request a moment ago, so new requests are paused for 2 minutes. This gives you time to check what's happening. Nothing was paid.</p>
+        <p class="muted">If you didn't expect these requests, <a href="#">review your account's recent activity</a>.</p>
+      </div>
+    </section>
+
+    <!-- APR-9: a new credential can't approve until its cooling-off period has passed. -->
+    <section data-view="newkey" hidden>
+      <div class="result neutral">
+        <div class="icon" aria-hidden="true">⌛</div>
+        <h1 tabindex="-1">Your new passkey can't approve yet</h1>
+        <p>This passkey was added today at 13:40. For your security, new passkeys can approve requests from tomorrow at 13:40.</p>
+        <p>Until then, approve with a passkey you already had, or wait and make the request again.</p>
+      </div>
+      <div class="actions" style="margin-top: var(--s5)">
+        <button type="button" class="btn secondary" data-go="pending">Use another passkey</button>
+      </div>
+    </section>
+
+    <!-- APR-10: user-controlled values with bidirectional-control or confusable characters block approval
+         (owner decision 2026-11-28). No approve button; declining stays available. -->
+    <section data-view="unusual" hidden>
+      <h1 tabindex="-1">This payment can't be approved</h1>
+      <div class="warning" role="alert">
+        <strong>The recipient's name contains characters that can disguise it</strong>
+        <span>They can make a name look like a different one, so approval is blocked. The hidden characters are shown below as <code>[U+…]</code>. Nothing has been paid.</span>
+      </div>
+      <dl class="summary">
+        <dt>Action</dt><dd>Pay an invoice</dd>
+        <dt>Amount</dt><dd class="amount">£1,250.00</dd>
+        <dt>To</dt><dd><mark class="flag">Northwind Supplies <code>[U+202E]</code>dtL</mark></dd>
+        <dt>Invoice</dt><dd>INV-2041</dd>
+        <dt>From account</dt><dd>Business current ••4821</dd>
+      </dl>
+      <p><strong>What to do next:</strong> check the payee's details on app.example.org, correct the name, then make the payment again. If you didn't add this payee, contact Example Org.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-go="declined">Decline this request</button>
+      </div>
+    </section>
+
+    <!-- APR-5: the first passkey needs an out-of-band enrolment code; a password alone can't add one. -->
+    <section data-view="enrol" hidden>
+      <h1 tabindex="-1">Add your first passkey</h1>
+      <p>A passkey lets you approve payments and other important actions. To add your first one, you need the one-time enrolment code Example Org gave you.</p>
+      <div class="field">
+        <label for="enrol-code">Enrolment code</label>
+        <input id="enrol-code" inputmode="text" autocomplete="one-time-code" aria-describedby="enrol-help" placeholder="XXXX-XXXX">
+        <span id="enrol-help" class="muted">The code comes from your administrator or from the identity check you completed. We never send it by email or text message link.</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn primary">Continue and create passkey</button>
+      </div>
+      <div class="links"><a href="#">I don't have a code</a></div>
+      <p class="muted note">Your password alone can't add a passkey. To add more passkeys later, you'll approve with one you already have.</p>
+    </section>
+
+    <!-- APR-9: notice sent on every registered channel when a credential is added or removed. -->
+    <section data-view="notice" hidden>
+      <h1 tabindex="-1">Passkey change notice</h1>
+      <p class="muted">Sent by email, text message and in-app notification to every channel on the account.</p>
+      <div class="email">
+        <div class="head">
+          <span><strong>From:</strong> Example Org</span>
+          <span><strong>Subject:</strong> A passkey was added to your account</span>
+        </div>
+        <div class="body">
+          <p>A new passkey was added to your Example Org account today at 13:40, on a Chrome browser on macOS.</p>
+          <p>It can approve payments and other important actions from tomorrow at 13:40.</p>
+          <p><strong>If this wasn't you,</strong> go to app.example.org yourself (don't use a link from a message) and remove the passkey under Security. Then contact us.</p>
+          <p class="muted">Our passkey notices never contain links. One that does isn't from us.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORE-16: observe mode is announced while it is on, with its end time. -->
+    <section data-view="observe" hidden>
+      <div class="banner" role="region" aria-label="Notice about approval checks">
+        <span class="i" aria-hidden="true">ⓘ</span>
+        <p><strong>We're testing new approval checks.</strong> Until 30 November at 09:00, nothing is blocked. From then on, payments and other important actions will need your approval with a passkey.</p>
+      </div>
+      <h1 tabindex="-1">Your invoices</h1>
+      <p class="muted">The service's normal page continues below the banner.</p>
+      <div class="placeholder" aria-hidden="true"><div></div><div style="width: 80%"></div><div style="width: 60%"></div></div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+// Mockup-only: switch between the designed states. Focus moves to the new heading,
+// as the real page does after approval (design.md section 3).
+function show(state) {
+  document.querySelectorAll("[data-view]").forEach(s => s.hidden = s.dataset.view !== state);
+  document.querySelectorAll(".mockbar button").forEach(b => b.setAttribute("aria-pressed", b.dataset.state === state));
+  // The notice is a message, not a page on the site, so it has no address bar.
+  document.querySelector(".origin").hidden = state === "notice";
+  const h = document.querySelector(`[data-view="${state}"] h1`);
+  if (h) h.focus();
+}
+document.querySelectorAll(".mockbar button").forEach(b => b.addEventListener("click", () => show(b.dataset.state)));
+document.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", e => { e.preventDefault(); show(el.dataset.go); }));
+// Open a state directly, e.g. approval-page.html#unusual
+if (location.hash && document.querySelector(`[data-view="${location.hash.slice(1)}"]`)) show(location.hash.slice(1));
+
+// Placeholder QR pattern: finder squares plus a fixed pseudo-random fill. Not a real code.
+(function () {
+  const svg = document.getElementById("qr"), ns = "http://www.w3.org/2000/svg";
+  const on = new Set();
+  const finder = (x, y) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++)
+    if (i === 0 || i === 6 || j === 0 || j === 6 || (i > 1 && i < 5 && j > 1 && j < 5)) on.add(`${x + i},${y + j}`); };
+  finder(0, 0); finder(18, 0); finder(0, 18);
+  let seed = 7;
+  for (let x = 0; x < 25; x++) for (let y = 0; y < 25; y++) {
+    const inFinder = (x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16);
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    if (!inFinder && seed % 3 === 0) on.add(`${x},${y}`);
+  }
+  on.forEach(k => { const [x, y] = k.split(",").map(Number); const r = document.createElementNS(ns, "rect");
+    r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", 1); r.setAttribute("height", 1); r.setAttribute("fill", "#000"); svg.appendChild(r); });
+})();
+</script>
+</body>
+</html>

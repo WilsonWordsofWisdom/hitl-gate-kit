@@ -9,3 +9,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - Planning documents: PRD, architecture, design, implementation plan and decisions log.
 - Repository files: security policy, contributing guide, code owners, issue and pull request templates.
 - CI: Markdown lint, secret scan, dependency review and CodeQL analysis of workflows, with all actions pinned to commit SHAs.
+- Mockups of the conformance report and the reference approval page (`docs/mockups/`).

@@ -39,9 +39,7 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 | KJ5 | **Test with live agents** using the playbook and results template | Tester | A results file for each agent and scenario, with ground truth and honest limitations | Prototype Phase 6 runs (K0); guide read-through (K5) |
 | KJ6 | **Operate and audit:** read approval records, handle incidents | Operator, auditor | Every gated decision, approval and redemption can be traced in audit records that hold no secrets | HGK-Audit conformance tests (Level 2); guide read-through (K5) |
 
-## 5. Success metrics and north star
-
-- **North star:** the number of systems that pass **HGK Level 1** conformance in their test environment.
+## 5. Success metrics
 
 | Supporting metric | Target | Source |
 |---|---|---|
@@ -50,8 +48,6 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 | In live-agent tests on conforming systems, share of gated actions that ran without the account holder's approval | **0** | Live-agent results files |
 | Defects the suite finds in real systems | Counted | Adopter reports, issues |
 | Outside reviewers' rating of the guide | Measured, 1-5 | K5 read-through |
-
-Analytics follow the HEART and north-star approach once v0.1 is released.
 
 ## 6. Scope
 
@@ -96,10 +92,8 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 
 ## 8. Constraints
 
-- **One developer.** v0.1 is about 4-6 weeks after the prerequisites (K0); v0.2 and v0.3 about 3-4 weeks each.
 - **Developed in public** under the MIT licence, which covers the code and the specification and guide text (owner decisions, 2026-11-27 and 2026-11-28). Everything pushed is published at once, so the repository never receives secrets, live test data, results files or unreviewed research notes.
 - **Releases are human-gated,** never automatic on merge.
-- **Support is best effort** in v0.1, with no service level.
 
 ## 9. Technical requirements
 

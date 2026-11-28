@@ -14,33 +14,8 @@
 
 | # | Needed by | Decision | Status |
 |---|---|---|---|
-| O1 | Before anything beyond the planning docs is pushed | Licence for specification and guide text: MIT (like the code) or CC BY 4.0 | **Decided (2026-11-28):** MIT for everything |
-| O2 | Before anything beyond the planning docs is pushed | Confirm the right to publish this work | **Decided (2026-11-28):** confirmed |
-| O3 | K1 | Sign-off on PRD, architecture and design | **Decided (2026-11-28):** signed off as the baseline |
 | O4 | K3 | Container registry name for the suite image (`ghcr.io/<owner>/hgk-conformance`) | **Open** |
-| O5 | K5 | An outside developer to read through the guide | **Open** |
 | O6 | v0.2 | Two identity providers to validate the OIDC step-up profile | **Open** |
-
-## Timeline
-
-```mermaid
-gantt
-  dateFormat  YYYY-MM-DD
-  axisFormat  %d %b
-  section v0.1
-  K0 Prerequisites (owner)       :k0, 2026-11-30, 5d
-  K1 Foundations                 :k1, after k0, 3d
-  K2 Specification v0.1          :k2, after k1, 5d
-  K3 Conformance suite v0.1      :k3, after k2, 10d
-  K4 Validate against prototype  :k4, after k3, 3d
-  K5 Implementation guide v0.1   :k5, after k4, 8d
-  K6 Release v0.1                :k6, after k5, 2d
-  section Later
-  v0.2 Reference SDK             :v2, after k6, 18d
-  v0.3 Profiles                  :v3, after v2, 18d
-```
-
-Dates are illustrative (working days); K0 depends on owner time.
 
 ## K0. Prerequisites
 
