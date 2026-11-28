@@ -112,7 +112,7 @@ sequenceDiagram
 
 ## 4. Requirements the specification defines
 
-These IDs are proposals; each traces back to a prototype control or to a finding of the 2026-11-27 security review (SA-1 to SA-15, see [decisions.md](decisions.md)). They become normative text in K2: HGK-Core in [spec/HGK-Core.md](../spec/HGK-Core.md).
+These IDs are proposals; each traces back to a prototype control or to a finding of the 2026-11-27 security review (SA-1 to SA-15, see [decisions.md](decisions.md)). The normative text is in [spec/](../spec/): [HGK-Core](../spec/HGK-Core.md), [HGK-Approver](../spec/HGK-Approver.md) and [HGK-Policy](../spec/HGK-Policy.md), traced in the [requirement index](../spec/index.md). Where a summary here and the specification differ, the specification wins.
 
 ### 4.1 HGK-Core (normative)
 
@@ -135,8 +135,8 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 | CORE-15 | Ticket creation and approval attempts rate limited per user and per network address (IPv6 grouped by /64) | T9, SA-14 |
 | CORE-16 | Observe mode needs a second switch and an end time at most 24 h ahead; announced while on; enforcement resumes by itself. Set only through configuration or deployment, never by a request; never applies to `critical` actions or credential management (APR-9); turning it on is audited and alerted | C6, H6, SA-9 |
 | CORE-17 | Checking the requester, payload and stored state, consuming the ticket and running the action form one atomic unit: one transaction, or a compare-and-set on the stored state's version when the action runs. The action never runs without a committed consumption. If the transaction rolls back, the ticket is not consumed; if the action fails after a committed consumption, the ticket stays consumed and a new approval is needed | SA-1 |
-| CORE-18 | A new ticket for the same user, action and resource replaces any earlier pending one, which moves to `rejected` (reason `superseded`) | SA-14 |
-| CORE-19 | After at most 5 failed approval attempts on a ticket, the ticket moves to `rejected` (reason `too_many_attempts`) and the process restarts | SA-15 |
+| CORE-18 | A new ticket from the same requester for the same action and resource replaces its earlier pending one, which moves to `rejected` (reason `superseded`); an identical pending request may be reused. Other requesters' tickets are untouched | SA-14 |
+| CORE-19 | After a set number of failed approval attempts on a ticket (default 5, set in the policy; above 5 not recommended), the ticket moves to `rejected` (reason `too_many_attempts`) and the process restarts | SA-15 |
 
 ### 4.2 The gated response (CORE-12)
 
@@ -158,7 +158,7 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 | APR-3 | An approval assertion can be used once | W2 |
 | APR-4 | Approval page shows a summary from the ticket record, on the organisation's origin, and shows that origin prominently | T8, W4, SA-6 |
 | APR-5 | A password alone can't enrol an approver credential. The first needs out-of-band proof through a channel the requesting agent can't read (for example an admin-issued code or identity proofing; never an email or SMS link alone); later ones need an existing credential | W12, H1, SA-4 |
-| APR-6 (should; must at Level 2) | With agent evidence or suspected handover, approve on a different device or session; at Level 2 this is a must whenever there is agent evidence, because an agent driving the same browser can operate the approval page and the passkey prompt. Biometric user verification is preferred over a PIN the agent may have seen. The approving device shows the ticket summary (APR-4) and uses a credential bound to the organisation's origin (WebAuthn on that device, or the platform's WebAuthn hybrid transport). Where the approval channel is not origin-bound (OIDC with a phishable method, CIBA push), apply the cross-device mitigations of the IETF cross-device security BCP: a confirmation code the person must match, approval started by the person, and a proximity check where possible | H2, H3, SA-6, SA-8 |
+| APR-6 (should; must at Level 2) | With agent evidence or suspected handover, approve on a different device or session; at Level 2 this is a must whenever there is agent evidence, because an agent driving the same browser can operate the approval page and the passkey prompt. Biometric user verification is preferred over a PIN the agent may have seen. The policy picks `session` mode (default: never the requesting session) or the stricter `device` mode (only a cross-device authenticator: WebAuthn hybrid or a security key). The approving device shows the ticket summary (APR-4) and uses a credential bound to the organisation's origin (WebAuthn on that device, or the platform's WebAuthn hybrid transport). Where the approval channel is not origin-bound (OIDC with a phishable method, CIBA push), apply the cross-device mitigations of the IETF cross-device security BCP: a confirmation code the person must match, approval started by the person, and a proximity check where possible | H2, H3, SA-6, SA-8 |
 | APR-7 (should; cap must at Level 2) | Confirmation code on both screens; limit pending approvals (a must at Level 2); cool down after a decline; declines raise an alert, following CISA push-bombing guidance | H4, SA-14 |
 | APR-8 (may) | Attestation policy where the population allows it | H5 |
 | APR-9 | Credential management and recovery are gated: adding or removing an approver credential and changing recovery details are `critical` actions in every policy (POL-1). Recovery that leaves no approver credential falls back to the first-credential rule in APR-5. The account holder is notified on every registered channel when a credential is added or removed. A new credential should not approve tickets until a cooling-off period, set in the policy's gate settings, has passed | SA-4 |
@@ -167,14 +167,14 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 
 | Profile | Binding | Status |
 |---|---|---|
-| **WebAuthn** | Challenge `SHA-256(ticket_id ‖ payload_hash ‖ nonce)`, `userVerification: required`, origin and RP ID checked, credential belongs to the ticket's user | Complete (proven in the prototype) |
-| **OIDC step-up** | `acr_values`, `max_age=0`, `nonce = base64url(SHA-256(ticket_id ‖ payload_hash ‖ server nonce))`; verify signature, `iss`, `aud`, `nonce`, `acr`, `auth_time`. `acr` or `amr` (RFC 8176) must show a phishing-resistant method, and `auth_time` must be later than the ticket's `created_at`, so an existing single sign-on session can't approve | Draft until validated with two identity providers |
+| **WebAuthn** | Challenge `SHA-256(ticket_id "\|" payload_hash "\|" nonce)`, `userVerification: required`, origin and RP ID checked, credential belongs to the ticket's user | Stable (proven in the prototype) |
+| **OIDC step-up** | `acr_values`, `max_age=0`, `nonce = base64url(SHA-256(ticket_id "\|" payload_hash "\|" server_nonce))`; verify signature, `iss`, `aud`, `nonce`, `acr`, `auth_time`. `acr` or `amr` (RFC 8176) must show a phishing-resistant method, and `auth_time` must be later than the ticket's `created_at`, so an existing single sign-on session can't approve | Draft until validated with two identity providers |
 | **CIBA with RAR** | `binding_message` with the confirmation code; `authorization_details` naming action and resource | Draft (v0.3) |
 
 ### 4.4 HGK-Policy, HGK-Actor, HGK-Audit, HGK-Rollout
 
 - **Policy (normative):** YAML or JSON with a JSON Schema: a `version`; `read_only` actions; per-action decisions for each actor class (`human`, `declared_agent`, `suspected_agent`, `unknown`); `critical` actions; gate settings (lifetime, allowed approver profiles per action, credential cooling-off period). Loaded at start-up, read-only; invalid policy stops start-up. AuthZEN mapping: subject = user plus actor class; action; resource = type plus ID; context = route and evidence.
-  - **POL-1:** the start-up check refuses a policy in which, for any action that isn't read-only, the decision for `human` or `declared_agent` is looser than the decision for `unknown` (strictness: `deny` > `gate` > `allow`). Actor classes come from evidence an agent may forge, so a class can make a decision stricter but never looser. Approver credential management and recovery actions (APR-9) must be listed as `critical`, and no actor class may `allow` them. (SA-2, SA-4)
+  - **POL-1:** the start-up check refuses a policy in which, for any action that isn't read-only, the decision for `human`, `declared_agent` or `suspected_agent` is looser than the decision for `unknown` (strictness: `deny` > `gate` > `allow`). Actor classes come from evidence an agent may forge, so a class can make a decision stricter but never looser. The reserved actions `approver_credential_add`, `approver_credential_remove` and `recovery_change` (APR-9) must be listed as `critical`, and no actor class may `allow` them. (SA-2, SA-4)
   - **POL-2:** where an external policy decision point (an AuthZEN service, OPA, Cedar) is used, the gate applies the stricter of the local policy and the engine's answer; calls to the engine are authenticated; an engine error or timeout fails closed (CORE-3). (SA-10)
 - **Actor (mostly informative):** normative parts are the classes, the evidence precedence (protocol identity > self-declaration > behaviour score > default), **escalate-only** within a session, and detection **never loosens** a decision. Signals are informative, with an explicit warning that they may score 0 for modern agents.
 - **Audit (normative minimum):** a record for every decision, ticket change, approval, decline, redemption, denial and observe-mode decision. Never secrets, tokens, enrolment codes or assertions. Network addresses are stored as a keyed HMAC with a rotated key, never a plain hash (an IPv4 hash can be reversed). Records are tamper-evident (a hash chain or an append-only store). At Level 2 a failed audit write blocks the gated action. `evidence` is minimised, with data-protection and retention notes in the guide. (SA-11)
@@ -272,7 +272,7 @@ stateDiagram-v2
 | New approver credential used during its cooling-off period | Approval refused; account holder already notified (APR-9) |
 | Requester loses its live status stream | Polling is the contract; streaming is a convenience |
 | Approval storm | Rate limits (CORE-15), a new ticket replaces the pending one (CORE-18), pending-approval cap (APR-7); declines raise an alert |
-| Repeated failed approval attempts | Ticket rejected after at most 5 (CORE-19) |
+| Repeated failed approval attempts | Ticket rejected after the policy's limit, default 5 (CORE-19) |
 | Audit write fails | At Level 2, the gated action is blocked (HGK-Audit) |
 | External policy engine errors or times out | Fail closed (POL-2, CORE-3) |
 | Observe mode left on | Ends by itself at its end time, at most 24 h; never covers `critical` actions or credential management (CORE-16) |
