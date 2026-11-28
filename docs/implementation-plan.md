@@ -44,7 +44,7 @@
 3. `spec/HGK-Policy.md` with POL-1, POL-2 and the AuthZEN mapping; `spec/HGK-Actor.md`, `spec/HGK-Audit.md`, `spec/HGK-Rollout.md`. → verify: owner review. **Done (2026-11-29).**
 4. `schemas/`: JSON Schemas for the gated response, `denied`, `rate_limited`, `ticket_invalid`, policy and audit record; OpenAPI 3.1 for the status endpoint, approval endpoints and gated-action responses. → verify: schemas validate the prototype's real responses (captured in its test environment, not committed if they carry run data). **Done (2026-11-29): schemas, OpenAPI and a schema check in CI; the prototype's live responses are checked in K4.**
 5. `spec/index.md`: requirement ID index tracing each ID to a prototype control or security-review finding, to its conformance tests and, where one applies, to a `broken-service` fault switch (format in [design.md](design.md) section 4). → verify: no ID without a source and a test. **Done (2026-11-29): all 41 IDs traced.**
-6. Run the prototype's `canonicalJson` against the RFC 8785 test vectors; log each difference as a decision. A fix in the prototype gets its own pull request and test. → verify: the check passes, or every difference is decided.
+6. Run the prototype's `canonicalJson` against the RFC 8785 test vectors; log each difference as a decision. A fix in the prototype gets its own pull request and test. → verify: the check passes, or every difference is decided. **Done (2026-11-29): 30 of 34 match; both differences decided (fix in the prototype).**
 7. Confirm the retry header name (`HITL-Ticket`, with `X-HITL-Ticket` accepted). → verify: decision logged. **Done (2026-11-29).**
 
 ## K3. Conformance suite v0.1
