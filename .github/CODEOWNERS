@@ -1,0 +1,6 @@
+# The maintainer reviews everything. CI, build and repository settings files are
+# security-critical and are listed explicitly so the rule survives later changes above.
+*                   @WilsonWordsofWisdom
+/.github/           @WilsonWordsofWisdom
+/SECURITY.md        @WilsonWordsofWisdom
+/.markdownlint-cli2.jsonc @WilsonWordsofWisdom

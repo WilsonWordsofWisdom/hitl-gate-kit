@@ -1,6 +1,7 @@
 # HITL Gate Kit: Architecture
 
 This document describes two things:
+
 1. **The architecture the kit specifies:** how a conforming gate fits into an organisation's own system (sections 2-6).
 2. **The architecture of the kit itself:** specification, conformance suite, guide and SDK, and how they relate (sections 1 and 7-10).
 
@@ -72,6 +73,7 @@ flowchart LR
 ```
 
 **Boundaries:**
+
 - The gate sits **at the action boundary inside the system**, after authentication and before the service logic. It is not an edge product.
 - The organisation keeps its own identity provider, sessions and database. The kit defines what the gate needs from them (section 7).
 - An organisation with an existing policy decision point (OPA, Cedar, an AuthZEN service) can make the `allow / gate / deny` decision there. **Tickets and approval always stay in the gate; the policy engine never approves.**
@@ -324,7 +326,7 @@ flowchart LR
 
 ## 9. Repository structure
 
-```
+```text
 hitl-gate-kit/
   spec/                 HGK-Core, -Approver, -Policy, -Actor, -Audit, -Rollout
   schemas/              JSON Schemas + OpenAPI
@@ -336,7 +338,8 @@ hitl-gate-kit/
   guide/                implementation guide
   docs/                 PRD, decisions, architecture, design, implementation plan
   .github/              CI (actions pinned to SHA), CODEOWNERS, templates
-  SECURITY.md  CONTRIBUTING.md  CHANGELOG.md  LICENSE  LICENSE-spec
+  SECURITY.md  CONTRIBUTING.md  CHANGELOG.md  LICENSE (MIT: code, specification and guide text)
+  .markdownlint-cli2.jsonc
 ```
 
 ## 10. Scalability, hosting and supply chain

@@ -1,0 +1,34 @@
+name: Specification change
+description: Propose adding, changing or removing an HGK requirement.
+labels: [spec]
+body:
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement IDs affected
+      placeholder: e.g. APR-6, or "new"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What gap, risk or ambiguity does the current text leave?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The new or changed requirement, with RFC 2119 keywords where it is normative.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and sources
+      description: Standards, research or test results that support the change.
+  - type: textarea
+    id: testing
+    attributes:
+      label: How the conformance suite would test it

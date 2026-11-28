@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in the kit doesn't work as documented (not a security vulnerability).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security vulnerabilities must be reported privately** (see SECURITY.md). Don't include secrets, real credentials or personal data.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Specification
+        - Conformance suite
+        - Implementation guide
+        - Reference SDK
+        - Examples
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement IDs or test names involved
+      placeholder: e.g. CORE-9, tickets/consume-once
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce (test data only)
+  - type: input
+    id: version
+    attributes:
+      label: Kit version or commit

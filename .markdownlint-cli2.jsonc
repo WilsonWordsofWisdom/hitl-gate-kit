@@ -1,0 +1,11 @@
+// Markdown lint for docs, spec and guide (CI job "Markdown lint").
+{
+  "config": {
+    "default": true,
+    // Long lines are normal in prose and table rows; wrapping them hurts diffs.
+    "MD013": false,
+    // Table pipe spacing is cosmetic; enforcing it would reformat every table.
+    "MD060": false
+  },
+  "ignores": ["node_modules/**"]
+}

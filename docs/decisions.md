@@ -3,34 +3,42 @@
 Dated entries for key business and technical decisions. Earlier decisions that shaped the kit are in the prototype's [decisions.md](https://github.com/WilsonWordsofWisdom/systemsideHITL/blob/main/docs/decisions.md).
 
 ## 2026-11-27: Specification first; v0.1 is specification, conformance suite and guide
+
 **Decision:** v0.1 ships the HGK specification, a black-box conformance suite and the implementation guide. The TypeScript reference SDK follows in v0.2.
 **Why:** Adopters' stacks are mixed or unknown (Java, .NET, Python, Node). A TypeScript SDK alone would reach few of them; black-box tests let any implementation prove it holds.
 **Alternatives:** SDK first (faster for Node adopters, excludes the rest); specification only (no way to prove conformance).
 
 ## 2026-11-27: The gate and approver are normative; agent detection is advisory
+
 **Decision:** HGK-Core and HGK-Approver are normative. HGK-Actor is mostly informative; detection can only make a decision stricter. No detection weights are shipped as proven.
 **Why:** Behaviour detection scored 0 against a modern browser agent in the prototype's Phase 6 testing, while the server-side gate held.
 **Alternatives:** Ship tuned weights (unproven, and invites treating detection as the control).
 
 ## 2026-11-27: Approvers are pluggable, behind required properties
+
 **Decision:** APR-1 to APR-5 define what any approver must prove. WebAuthn is the complete v0.1 profile; OIDC step-up and CIBA are draft until validated with real identity providers.
 **Why:** Organisations already have identity providers and should be able to use them; the properties, not the mechanism, are what make approval trustworthy.
 
 ## 2026-11-27: Developed in public, MIT licence for code
+
 **Decision:** This repository is public. Nothing is pushed that contains secrets, live test data, results files or unreviewed research notes. Releases stay a reviewed, human-gated step.
 **Why:** Owner decision; supersedes the earlier plan to share privately first.
 **Open:** the licence for specification and guide text (MIT or CC BY 4.0) must be chosen before the first content is pushed (implementation plan O1).
 
 ## 2026-11-27: The conformance suite must prove it catches faults
+
 **Decision:** `examples/broken-service` has one switch per requirement fault; CI fails unless the suite catches every one.
 **Why:** A suite that passes faulty implementations gives assessors false confidence. A mutation-style self-test makes a "pass" credible.
 
 ## 2026-11-27: No hosted service; no cloud resources
+
 **Decision:** The kit runs in the adopter's environment and CI. Nothing is provisioned.
 **Why:** Hosting is a non-goal; the gate belongs inside each organisation's own system.
 
 ## 2026-11-27: Security review of the architecture; high-severity fixes adopted
+
 **Decision:** Seven high-severity findings (SA-1 to SA-7) from a review of `architecture.md` are fixed in the specified design:
+
 - **SA-1:** the gap between checking a ticket and running the action → new CORE-17 (check, consume and execute as one atomic unit).
 - **SA-2:** the policy could let `human` be looser than `unknown` → new POL-1 start-up check.
 - **SA-3:** the payload hash didn't cover enough → CORE-5 now covers the method, route, query and the parsed body, and refuses duplicate JSON keys.
@@ -45,6 +53,7 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Deferred:** medium- and low-severity findings (observe-mode controls, the external policy engine floor, audit integrity, agent-message templates, sender-constrained tokens, approval flooding, guessing at the approval step, test-mode hooks, the 202 status, image hardening, a threat-model section) await an owner decision.
 
 ## 2026-11-27: Medium-severity security gaps noted (not yet adopted)
+
 **Status:** open. These came from the same architecture review as SA-1 to SA-7. They are recorded so they aren't lost; each needs an owner decision before it changes the architecture.
 
 | ID | Gap | Proposed fix | Affects |
@@ -61,7 +70,20 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Why it's recorded now:** none of these breaks the gate's core binding, but each weakens a control around it. Low-severity findings stay as listed under "Deferred" in the previous entry.
 
 ## 2026-11-28: Traceability through the requirement index, not per-journey Gherkin files
+
 **Decision:** The kit has no `docs/tests/*.feature` files. `spec/index.md` (K2) is the single traceability record: requirement ID → source → conformance tests → `broken-service` fault switch. Each PRD journey (KJ1–KJ6) names how it is checked instead.
 **Why:** The kit serves many systems, each with its own business journeys, so Gherkin written against one set of journeys wouldn't carry over. The gate's behaviour is the same everywhere, and the conformance suite already tests it in a way that works across systems (through `hgk.config.yaml`). Most kit journeys (KJ1, KJ4–KJ6) are people following the guide, which the K5 read-through checks; Gherkin for them would describe steps no test runs.
 **Exception noted:** this departs from the owner's testing SOP, which asks for one Gherkin file per PRD journey. It is a deliberate, project-specific exception (owner decision).
 **Alternatives:** Gherkin per kit journey (mostly not executable); the conformance catalogue written as Gherkin with a BDD runner (readable for assessors, but adds a dependency and a second copy of every test; may be revisited after v0.1).
+
+## 2026-11-28: MIT for everything; right to publish confirmed; baseline docs signed off
+
+**Decision:** The specification and guide text use the same MIT licence as the code; there is no separate `LICENSE-spec` (O1). The owner confirms the right to publish this work (O2) and signs off the PRD, architecture and design as the baseline to build from (O3).
+**Why:** Owner decision. One licence is simpler for adopters and contributors, and MIT's grant already covers "associated documentation files".
+**Alternatives:** CC BY 4.0 for the text (the usual licence for prose, with attribution, but a second licence to track).
+
+## 2026-11-28: K1 CI scope: checks for what exists now
+
+**Decision:** The K1 CI runs Markdown lint, a gitleaks secret scan, dependency review on pull requests, and CodeQL on the GitHub Actions workflows. Every action is pinned to a full commit SHA, and Dependabot proposes updates as pull requests. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3. Markdown lint uses the default rules except line length (MD013) and table pipe spacing (MD060), which are cosmetic.
+**Why:** CI that checks nothing real gives false assurance. Each check is added when there is something for it to check. CodeQL's `actions` language finds workflow injection and permission problems now, before any code exists.
+**Alternatives:** Semgrep (needs a separate rule set); adding Prettier now (would reformat every table in the docs for no gain).

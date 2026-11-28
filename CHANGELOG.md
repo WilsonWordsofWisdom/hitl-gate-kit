@@ -1,0 +1,11 @@
+# Changelog
+
+All notable changes to the HITL Gate Kit are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+### Added
+
+- Planning documents: PRD, architecture, design, implementation plan and decisions log.
+- Repository files: security policy, contributing guide, code owners, issue and pull request templates.
+- CI: Markdown lint, secret scan, dependency review and CodeQL analysis of workflows, with all actions pinned to commit SHAs.
