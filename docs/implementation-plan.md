@@ -29,7 +29,7 @@
 **Repo:** Kit · **Effort:** 2-3 days
 
 1. Living docs: `PRD.md`, `decisions.md`, `architecture.md`, `design.md`, this plan. → verify: owner sign-off (O3).
-2. ~~`docs/tests/KJ1…KJ6.feature`~~ Dropped (decision 2026-11-28): traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
+2. Traceability runs through the requirement index (K2 step 5), and each PRD journey names how it is checked (PRD section 4). → verify: every PRD journey has a "Checked by" entry.
 3. Mockups of the conformance report and the reference approval page ([design.md](design.md) sections 1 and 3). → verify: owner sign-off.
 4. Repository hygiene: `SECURITY.md` (GitHub private vulnerability reporting), `CONTRIBUTING.md`, `CODEOWNERS`, `CHANGELOG.md`, issue and pull-request templates, `.gitignore` covering `.env`, results and reports. No `LICENSE-spec`: the MIT `LICENSE` covers code and text (O1). `.env.example` is added with the first component that reads environment variables. → verify: files present; nothing in the repository holds a real secret.
 5. CI skeleton: Markdown lint, secret scan (gitleaks), dependency review on pull requests, static analysis (CodeQL, scanning the workflows until there is code); all actions pinned to SHAs, with Dependabot proposing updates. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3, when there is something to check. → verify: CI green on a pull request.
