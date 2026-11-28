@@ -10,3 +10,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - Repository files: security policy, contributing guide, code owners, issue and pull request templates.
 - CI: Markdown lint, secret scan, dependency review and CodeQL analysis of workflows, with all actions pinned to commit SHAs.
 - Mockups of the conformance report and the reference approval page (`docs/mockups/`).
+- Specification: HGK-Core (CORE-1 to CORE-19, the gated response, hash computation) and the requirement index (`spec/`).

@@ -108,7 +108,7 @@ The adopter builds this page on their own origin. The guide gives a reference pa
 
 ## 4. Specification and guide conventions
 
-- **Specification:** Markdown, one file per part. Each requirement is a numbered block starting with its ID in bold (**CORE-9**), using RFC 2119 keywords in capitals, followed by a "Rationale" line and a "Tested by" line naming conformance tests.
+- **Specification:** Markdown, one file per part. Each requirement has its own heading with its ID and a short title (`#### CORE-9: Single use, atomically`), so the index and the conformance report can link to it. Under the heading: its level, the normative text with RFC 2119 keywords in capitals, then "Rationale", "Source" and "Tested by" lines.
 - **Requirement index** (`spec/index.md`): the traceability record for the kit. One table row per requirement ID, with columns: ID, part (Core, Policy, Approver, Actor, Audit), keyword (MUST, SHOULD, MAY), HGK level, source (prototype control or security-review finding), conformance tests, and a `broken-service` fault switch where one applies. The conformance report links each requirement ID to its row.
 - **Guide:** task-led chapters (see the outline in [implementation-plan.md](implementation-plan.md), K5), each opening with who it is for and what you will have at the end. Code samples in Java, C#, Python and TypeScript as pseudocode plus each framework's own interception points.
 - **Status labels:** every profile and section is marked **Stable**, **Draft** or **Informative** at the top.

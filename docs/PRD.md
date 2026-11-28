@@ -75,11 +75,11 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 
 | Level | Requires | Typical use |
 |---|---|---|
-| **Level 1** | All of HGK-Core and POL-1, plus one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 | Minimum for production |
-| **Level 2** | Level 1, plus HGK-Audit, CORE-15 (rate limits), CORE-16 (observe controls) and APR-6 | Recommended |
+| **Level 1** | HGK-Core except the Level 2 items below, POL-1 and POL-2, plus one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 | Minimum for production |
+| **Level 2** | Level 1, plus HGK-Audit, CORE-15 (rate limits), CORE-16 (observe controls), CORE-18 and CORE-19 (approval flooding and guessing), APR-6 (a different device whenever there is agent evidence) and the APR-7 pending-approval cap | Recommended |
 | **Level 3** | Level 2, plus the MCP profile and, where relevant, protocol identity checks (Web Bot Auth strict, Poppy) | Systems open to agent protocols |
 
-The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](architecture.md) section 4 and become normative in the specification (K2).
+The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](architecture.md) section 4 and become normative in the specification ([spec/](../spec/)) during K2, traced in [spec/index.md](../spec/index.md).
 
 ## 7. Non-goals
 
@@ -114,7 +114,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 | The suite passes faulty implementations | Every `broken-service` fault switch must make its matching test fail |
 | OIDC `nonce` binding or CIBA assumptions fail with real identity providers | Those profiles stay draft until validated with two providers; WebAuthn is the complete v0.1 profile |
 | Adopters treat detection as the control | HGK-Actor is informative; the guide's threat model says so plainly; Level 1 must be safe with every agent `unknown` |
-| Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | APR-6 is required at Level 2 and APR-7 is recommended; the guide gives the options |
+| Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | At Level 2, APR-6 requires a different device whenever there is agent evidence and APR-7 requires a pending-approval cap (SA-8, SA-14); the guide gives the options |
 | Developing in public exposes drafts and mistakes | Push only reviewed content; mark drafts; releases are reviewed and signed |
 | Live-agent evidence is thin (one agent tested live) | More Phase 6 runs before the guide (K0 step 2); the guide states limits honestly |
 | Supply-chain risk in a security kit | Pinned actions, provenance, SBOM, scans, human-gated releases |
