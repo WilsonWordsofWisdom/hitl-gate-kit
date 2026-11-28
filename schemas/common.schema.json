@@ -29,8 +29,8 @@
       "enum": ["not_found", "wrong_session", "not_approved", "rejected", "expired", "consumed", "payload_mismatch"]
     },
     "retryHeader": {
-      "description": "Retry header name; the final name is confirmed in K2 step 7.",
-      "enum": ["HITL-Ticket", "X-HITL-Ticket"]
+      "description": "The header a requester retries with (HGK-Core 5.3). Gates also accept X-HITL-Ticket on retry, but the response always names HITL-Ticket.",
+      "const": "HITL-Ticket"
     },
     "confirmationCode": {
       "description": "Random code without look-alike characters (no 0, O, 1, I or L), at least 4 characters, optionally grouped with hyphens (APR-7).",

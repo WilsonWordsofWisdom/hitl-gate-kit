@@ -186,7 +186,7 @@ components:
       name: X-HITL-Ticket
       in: header
       required: false
-      description: Accepted for compatibility; the final header name is confirmed in K2 step 7.
+      description: Accepted for compatibility with earlier clients (SHOULD). A request with both headers carrying different values is refused.
       schema:
         $ref: "common.schema.json#/$defs/ticketId"
     TicketIdPath:

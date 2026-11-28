@@ -42,4 +42,3 @@ It needs [check-jsonschema](https://github.com/python-jsonschema/check-jsonschem
 ## Not yet settled
 
 - **`$id`:** the schemas refer to each other by relative file name and have no `$id` yet. Stable `$id` URLs are added when v0.1 is released (K6).
-- **Retry header:** `HITL-Ticket` and `X-HITL-Ticket` are both accepted until K2 step 7 confirms the name.
