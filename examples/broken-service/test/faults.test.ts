@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { chainHolds, type AuditRecord } from "../src/audit.ts";
-import { implementedFaults, type Fault } from "../src/faults.ts";
+import { allFaults, type Fault } from "../src/faults.ts";
 import { checkPolicy, loadPolicy, type Policy } from "../src/policy.ts";
 import { SoftAuthenticator } from "./authenticator.ts";
 import { PRIMARY, SECONDARY, start } from "./helpers.ts";
@@ -464,8 +464,113 @@ describe("HGK-Approver faults", () => {
   });
 });
 
+const BOT = JSON.stringify({
+  webdriver: true,
+  untrusted_events: true,
+  keystroke_intervals: [40, 41, 40, 41, 40, 41],
+});
+const T0 = Date.parse("2026-11-30T10:00:00Z");
+const lastActor = async (s: Awaited<ReturnType<typeof start>>) =>
+  (await records(s)).filter((r) => r.actor_class !== undefined).at(-1);
+async function bearer(s: Awaited<ReturnType<typeof start>>, body: Record<string, unknown> = {}) {
+  const r = await s.call("/oauth/token", {
+    body: {
+      client_id: "test-client",
+      username: PRIMARY.username,
+      password: PRIMARY.password,
+      ...body,
+    },
+  });
+  return `Bearer ${r.json.access_token as string}`;
+}
+
+describe("K3-b3 faults", () => {
+  fault("score_overrides_declaration", "a behaviour score overrides a declaration", async () => {
+    const s = await start(["score_overrides_declaration"]);
+    await s.call("/api/invoices/INV-1001", {
+      cookie: await s.login(),
+      headers: { "x-agent": "1", "x-signals": BOT },
+    });
+    expect((await lastActor(s))?.actor_class).toBe("suspected_agent");
+  });
+
+  fault("class_resets_per_request", "a quiet request forgets earlier agent evidence", async () => {
+    const s = await start(["class_resets_per_request"]);
+    const cookie = await s.login();
+    await s.call("/api/invoices/INV-1001", { cookie, headers: { "x-agent": "1" } });
+    await s.call("/api/invoices/INV-1001", { cookie });
+    expect((await lastActor(s))?.actor_class).toBe("unknown");
+  });
+
+  fault("raw_signals_in_audit", "raw keystroke timings reach the audit log", async () => {
+    const s = await start(["raw_signals_in_audit"]);
+    await s.call("/api/invoices/INV-1001", {
+      cookie: await s.login(),
+      headers: { "x-signals": BOT },
+    });
+    expect(JSON.stringify((await lastActor(s))?.evidence)).toContain("keystroke_intervals");
+  });
+
+  fault("observe_no_end", "observe mode starts without an end and never stops", async () => {
+    const clock = { t: T0 };
+    const s = await start(["observe_no_end"], { clock, observe: { until: null } });
+    const cookie = await s.login();
+    clock.t = T0 + 72 * 3_600_000;
+    expect((await s.call("/api/invoices/INV-1003/write-off", { cookie, body: {} })).status).toBe(
+      200,
+    );
+  });
+
+  fault("observe_via_request", "a request turns observe mode on", async () => {
+    const s = await start(["observe_via_request"]);
+    const cookie = await s.login();
+    expect((await s.call("/api/admin/observe", { cookie, body: {} })).status).toBe(200);
+    expect((await s.call("/api/invoices/INV-1003/write-off", { cookie, body: {} })).status).toBe(
+      200,
+    );
+  });
+
+  fault(
+    "observe_covers_critical",
+    "a critical payment runs unapproved in observe mode",
+    async () => {
+      const s = await start(["observe_covers_critical"], {
+        clock: { t: T0 },
+        observe: { until: T0 + 3_600_000 },
+      });
+      const r = await s.call("/api/invoices/INV-1001/pay", { cookie: await s.login(), body: PAY });
+      expect(r.status).toBe(200);
+      expect(s.internals.invoices.get("INV-1001")?.payments).toBe(1);
+    },
+  );
+
+  fault("engine_can_loosen", "the engine's allow replaces a gate", async () => {
+    const s = await start(["engine_can_loosen"]);
+    await s.hook("/hgk-test/inject", { body: { policy_engine: "allow" } });
+    expect(
+      (await s.call("/api/invoices/INV-1001/pay", { cookie: await s.login(), body: PAY })).status,
+    ).toBe(200);
+  });
+
+  fault("engine_fail_open", "an engine error allows a critical payment", async () => {
+    const s = await start(["engine_fail_open"]);
+    await s.hook("/hgk-test/inject", { body: { policy_engine: "error" } });
+    expect(
+      (await s.call("/api/invoices/INV-1001/pay", { cookie: await s.login(), body: PAY })).status,
+    ).toBe(200);
+  });
+
+  fault("accept_foreign_token", "a token issued for another service is accepted", async () => {
+    const s = await start(["accept_foreign_token"]);
+    const foreign = await bearer(s, { audience: "https://other.example" });
+    expect(
+      (await s.call("/api/invoices/INV-1001", { headers: { authorization: foreign } })).status,
+    ).toBe(200);
+  });
+});
+
 describe("coverage", () => {
-  it("every fault switch built so far has a test here", () => {
-    expect(implementedFaults().filter((f) => !tested.has(f))).toEqual([]);
+  it("every fault switch has a test here", () => {
+    expect(allFaults().filter((f) => !tested.has(f))).toEqual([]);
   });
 });

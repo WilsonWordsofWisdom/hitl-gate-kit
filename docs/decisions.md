@@ -281,3 +281,16 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **What happened:** Dependabot's update to TypeScript 7.0.2 (pull request #18) was merged. typescript-eslint 8.74 supports TypeScript below 6.1 only, so `npm ci` failed to resolve the dependencies and CI failed on `main` from then on.
 **Decision:** TypeScript goes back to 6.0.3. Dependabot's npm updates now ignore TypeScript 6.1 and later, with a comment saying when to remove the rule. The other Dependabot updates merged with it (vitest 5.1.2, @types/node 26.6.11) stay.
 **Why:** a dependency update that breaks the install is caught by CI, but nothing stopped the merge because `main` has no required checks yet (K1.6). Branch protection with the "Conformance suite" check required would have blocked it.
+
+## 2026-11-30: broken-service, part 3: actor evidence, observe mode, policy engine, tokens (K3-b3)
+
+**Delivered:** ACT-2 and ACT-3 (evidence precedence, escalate-only), CORE-16 (observe mode), POL-2 (a policy-engine stub), CORE-10's token part (a minimal token endpoint with audiences), and AUD-6 (minimised evidence). The last 9 fault switches are built: **all 53 now exist, each with a test** (116 tests). With nothing left unbuilt, the "not built yet" start-up check is removed; an unknown switch still stops start-up.
+
+**Choices (open to owner review):**
+
+- **Evidence, strongest first:** a bearer token from a client registered as an agent (standing in for an `act` claim or a signed agent identity); an `X-Agent` header; a behaviour score from an `X-Signals` header (`webdriver` 50, `untrusted_events` 30, `no_pointer` 20, regular keystroke timing 15; a suspected agent at 50); then earlier agent evidence in the same session or OAuth client plus user. Weights are broken-service's own and not presented as proven.
+- **Evidence in audit records** holds the deciding rule, the signals that fired and the score; never raw signals such as keystroke timings (AUD-6).
+- **Observe mode** comes only from deployment settings (`HGK_OBSERVE=1` and `HGK_OBSERVE_UNTIL`, at most 24 hours ahead), ends by itself, never covers critical actions (which include credential management), keeps `deny` enforced, and is audited with an alert when turned on. Signed-in users see it through `GET /api/notices`.
+- **The policy engine** is a stub driven by the inject hook: its answer can only make a decision stricter, and `error` or `timeout` fails closed (gate, or deny for a critical action).
+- **Tokens:** `POST /oauth/token` issues an opaque bearer token with an audience; a token for another audience is refused; the requester is the OAuth client plus user. Tokens can't approve or enrol passkeys, which need a browser session.
+- **Audit retention (AUD-6):** broken-service keeps records in memory only; its README says so, as the requirement asks a deployment to document retention.
