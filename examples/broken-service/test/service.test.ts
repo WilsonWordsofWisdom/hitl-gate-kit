@@ -39,11 +39,10 @@ describe("start-up", () => {
     ).toThrow(/HGK_TEST_KEY/);
   });
 
-  it("refuses unknown and not-yet-built fault switches", () => {
+  it("refuses an unknown fault switch", () => {
     expect(() => parseFaults("allow_reuse,no_such_fault")).toThrow(
       /Unknown fault switch: no_such_fault/,
     );
-    expect(() => parseFaults("observe_no_end")).toThrow(/not built yet: observe_no_end/);
   });
 
   it("its policy passes POL-1 and the policy schema", () => {

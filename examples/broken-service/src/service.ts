@@ -5,7 +5,8 @@
 // K3-b1: sign-in, the gate (CORE-1 to CORE-15, CORE-17, CORE-18), the policy (POL-1),
 // audit (AUD-1 to AUD-5) and the test-mode hooks. K3-b2: the approval page, passkey
 // approval and enrolment, credential management (APR-1 to APR-11, CORE-8, CORE-19).
-// K3-b3: actor evidence, observe mode and the policy engine.
+// K3-b3: actor evidence (ACT-2, ACT-3), observe mode (CORE-16), the policy-engine
+// stub (POL-2), bearer tokens (CORE-10) and minimised evidence (AUD-6).
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
@@ -34,15 +35,33 @@ export interface ServiceOptions {
   gateStatus?: 403 | 401 | 202;
   ticketsPerMinute?: number;
   approvalsPerMinute?: number;
+  // Observe mode (CORE-16): set only by deployment configuration, with an end time.
+  observe?: { until: number | null };
+  // Behaviour-signal weights and the score at which a requester is a suspected agent.
+  signals?: { weights: Record<string, number>; threshold: number };
   now?: () => number;
 }
 
 interface Session {
-  token: string; // the cookie value: a secret, never logged
-  id: string; // an opaque ID used as the requester in tickets and audit records
+  token: string; // the cookie value or bearer token: a secret, never logged
+  id: string; // the requester in tickets and audit records: a session, or OAuth client plus user
   userId: string;
   createdAt: number;
+  kind: "cookie" | "token";
+  agentClient: boolean; // a token for a client registered as an agent: protocol identity (ACT-2)
 }
+
+interface ActorResult {
+  cls: ActorClass;
+  rule: string;
+  evidence: Record<string, unknown>;
+}
+
+const DEFAULT_SIGNALS: { weights: Record<string, number>; threshold: number } = {
+  weights: { webdriver: 50, untrusted_events: 30, no_pointer: 20, regular_timing: 15 },
+  threshold: 50,
+};
+const OBSERVE_MAX_MS = 24 * 3_600_000;
 
 interface Invoice {
   id: string;
@@ -268,6 +287,24 @@ export function createService(o: ServiceOptions) {
     { ts: string; channel: string; kind: string; text: string }[]
   >();
   const declinedUntil = new Map<string, number>();
+  const tokens = new Map<string, { session: Session; audience: string }>();
+  const earlierEvidence = new Map<string, ActorClass>(); // ACT-3, per requester
+  const signals = o.signals ?? DEFAULT_SIGNALS;
+  // CORE-16: observe mode comes from configuration, with an end time at most 24 h ahead.
+  const observe = { on: !!o.observe, until: o.observe?.until ?? null, announcedOff: false };
+  if (o.observe) {
+    if (observe.until === null && !faults.has("observe_no_end")) {
+      throw new Error("Refusing to start: observe mode needs an end time (HGK_OBSERVE_UNTIL)");
+    }
+    if (
+      observe.until !== null &&
+      (observe.until <= now() || observe.until > now() + OBSERVE_MAX_MS)
+    ) {
+      throw new Error(
+        "Refusing to start: the observe-mode end time must be within the next 24 hours",
+      );
+    }
+  }
   let weakCounter = 0;
 
   const [primary, secondary] = o.users.map((u, i) => {
@@ -321,6 +358,14 @@ export function createService(o: ServiceOptions) {
   );
 
   audit.write({ event: "policy_loaded", outcome: "executed", policy_version: o.policy.version });
+  if (observe.on) {
+    // Turning observe mode on is audited and raises an alert (CORE-16).
+    audit.write({
+      event: "observe_mode_on",
+      outcome: "executed",
+      reason: `alert: until ${observe.until === null ? "no end" : new Date(observe.until).toISOString()}`,
+    });
+  }
 
   // --- helpers -------------------------------------------------------------
 
@@ -339,6 +384,13 @@ export function createService(o: ServiceOptions) {
   const ipKey = (ip: string) => (ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip);
 
   function sessionOf(req: IncomingMessage): Session | null {
+    // An OAuth client acting for a user: the token must be issued for this service (CORE-10).
+    const auth = header(req, "authorization");
+    if (auth?.startsWith("Bearer ")) {
+      const t = tokens.get(auth.slice(7).trim());
+      if (!t || (t.audience !== o.origin && !faults.has("accept_foreign_token"))) return null;
+      return t.session;
+    }
     const cookie = (req.headers.cookie ?? "").split(";").map((c) => c.trim());
     const token = cookie.find((c) => c.startsWith("bs_session="))?.slice("bs_session=".length);
     return token ? (sessions.get(token) ?? null) : null;
@@ -347,6 +399,13 @@ export function createService(o: ServiceOptions) {
   function requireSession(req: IncomingMessage): Session {
     const s = sessionOf(req);
     if (!s) throw new HttpError(401, { error: "unauthenticated" });
+    return s;
+  }
+
+  /** Approving and enrolling passkeys happen in a person's browser session, never with a token. */
+  function requireBrowserSession(req: IncomingMessage): Session {
+    const s = requireSession(req);
+    if (s.kind !== "cookie") throw new HttpError(403, { error: "browser_session_required" });
     return s;
   }
 
@@ -359,19 +418,107 @@ export function createService(o: ServiceOptions) {
     if (!sent || !sameKey(sent, csrfFor(s))) throw new HttpError(403, { error: "csrf" });
   }
 
-  // ACT-1: unknown by default; a requester can declare itself an agent but never
-  // choose a lower class. (Evidence precedence and escalation arrive in K3-b3.)
-  function actorOf(req: IncomingMessage): ActorClass {
+  /** Behaviour score from the X-Signals header: weights of the signals that fired. */
+  function behaviour(req: IncomingMessage): { score: number; fired: string[]; raw: unknown } {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(header(req, "x-signals") ?? "null");
+    } catch {
+      raw = null;
+    }
+    if (!raw || typeof raw !== "object") return { score: 0, fired: [], raw: null };
+    const r = raw as Record<string, unknown>;
+    const fired = ["webdriver", "untrusted_events", "no_pointer"].filter((k) => r[k] === true);
+    const gaps = Array.isArray(r.keystroke_intervals) ? (r.keystroke_intervals as number[]) : [];
+    if (gaps.length >= 5) {
+      const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      const sd = Math.sqrt(gaps.reduce((a, b) => a + (b - mean) ** 2, 0) / gaps.length);
+      if (sd < 5) fired.push("regular_timing");
+    }
+    return { score: fired.reduce((a, k) => a + (signals.weights[k] ?? 0), 0), fired, raw };
+  }
+
+  // ACT-1 to ACT-3: unknown by default; a requester can declare itself an agent but
+  // never choose a lower class; stronger evidence wins; agent evidence persists.
+  function actorOf(req: IncomingMessage, session: Session): ActorResult {
+    const b = behaviour(req);
+    // AUD-6: only what explains the class, not raw behaviour data.
+    const evidence = (rule: string): Record<string, unknown> => ({
+      rule,
+      signals: b.fired,
+      score: b.score,
+      ...(faults.has("raw_signals_in_audit") && b.raw !== null ? { raw: b.raw } : {}),
+    });
     const claimed = req.headers["x-actor-class"];
     const classes: ActorClass[] = ["human", "declared_agent", "suspected_agent", "unknown"];
+    let result: ActorResult;
     if (
       faults.has("trust_client_class") &&
       typeof claimed === "string" &&
       classes.includes(claimed as ActorClass)
     ) {
-      return claimed as ActorClass;
+      result = {
+        cls: claimed as ActorClass,
+        rule: "client_claim",
+        evidence: evidence("client_claim"),
+      };
+    } else if (faults.has("score_overrides_declaration") && b.score >= signals.threshold) {
+      result = {
+        cls: "suspected_agent",
+        rule: "behaviour_score",
+        evidence: evidence("behaviour_score"),
+      };
+    } else if (session.agentClient) {
+      result = {
+        cls: "declared_agent",
+        rule: "protocol_identity",
+        evidence: evidence("protocol_identity"),
+      };
+    } else if (req.headers["x-agent"]) {
+      result = {
+        cls: "declared_agent",
+        rule: "self_declaration",
+        evidence: evidence("self_declaration"),
+      };
+    } else if (b.score >= signals.threshold) {
+      result = {
+        cls: "suspected_agent",
+        rule: "behaviour_score",
+        evidence: evidence("behaviour_score"),
+      };
+    } else {
+      const earlier = faults.has("class_resets_per_request")
+        ? undefined
+        : earlierEvidence.get(session.id);
+      result = earlier
+        ? { cls: earlier, rule: "earlier_evidence", evidence: evidence("earlier_evidence") }
+        : { cls: "unknown", rule: "default", evidence: evidence("default") };
     }
-    return req.headers["x-agent"] ? "declared_agent" : "unknown";
+    // ACT-3: agent evidence stays with the session (or client) for later requests.
+    if (
+      (result.cls === "declared_agent" || result.cls === "suspected_agent") &&
+      !earlierEvidence.has(session.id)
+    ) {
+      earlierEvidence.set(session.id, result.cls);
+    }
+    return result;
+  }
+
+  /** The stricter of two decisions: deny > gate > allow. */
+  const stricter = (a: Decision, b: Decision): Decision =>
+    a === "deny" || b === "deny" ? "deny" : a === "gate" || b === "gate" ? "gate" : "allow";
+
+  /** Observe mode in force now? It ends by itself at its end time (CORE-16). */
+  function observing(): boolean {
+    if (!observe.on) return false;
+    if (observe.until !== null && now() >= observe.until) {
+      if (!observe.announcedOff) {
+        observe.announcedOff = true;
+        writeAudit({ event: "observe_mode_off", outcome: "executed", reason: "end time reached" });
+      }
+      return false;
+    }
+    return true;
   }
 
   function overLimit(key: string, limit: number): number | null {
@@ -617,7 +764,7 @@ export function createService(o: ServiceOptions) {
   // POST /webauthn/register/options: the first passkey needs an enrolment code;
   // later ones are added through the gated approver_credential_add action.
   async function registerOptions(req: IncomingMessage): Promise<Result> {
-    const session = requireSession(req);
+    const session = requireBrowserSession(req);
     const body = await jsonBody(req);
     if (now() - session.createdAt > FRESH_SIGNIN_MS)
       throw new HttpError(403, { error: "signin_not_fresh" });
@@ -670,7 +817,7 @@ export function createService(o: ServiceOptions) {
   // POST /webauthn/register/verify: stores the first passkey. Later passkeys go
   // through the gate, unless credential_change_not_gated is on.
   async function registerVerify(req: IncomingMessage): Promise<Result> {
-    const session = requireSession(req);
+    const session = requireBrowserSession(req);
     const body = await jsonBody(req);
     const first = userCredentials(session.userId).length === 0;
     if (!first && !faults.has("credential_change_not_gated")) {
@@ -784,7 +931,8 @@ export function createService(o: ServiceOptions) {
 
   async function gate(req: IncomingMessage, url: URL, route: Route, id: string): Promise<Result> {
     const session = requireSession(req);
-    const actor = actorOf(req);
+    const actorResult = actorOf(req, session);
+    const actor = actorResult.cls;
     const ip = clientIp(req);
     const res = resourceFor(route, id, session);
     const base = {
@@ -794,6 +942,8 @@ export function createService(o: ServiceOptions) {
       user_id: session.userId,
       requester: faults.has("token_in_audit") ? session.token : session.id,
       actor_class: actor,
+      actor_rule: actorResult.rule,
+      evidence: actorResult.evidence,
       policy_version: o.policy.version,
       ip,
     };
@@ -811,6 +961,19 @@ export function createService(o: ServiceOptions) {
         : isCritical(o.policy, route.action)
           ? "deny"
           : "gate";
+    }
+    // POL-2: an external policy engine can only make the decision stricter; its
+    // errors fail closed. (A stub, driven by the inject hook.)
+    const engine = inject.policy_engine;
+    if (engine && reason === null) {
+      if (engine === "error" || engine === "timeout") {
+        reason = "engine_error";
+        decision = faults.has("engine_fail_open")
+          ? "allow"
+          : stricter(decision, isCritical(o.policy, route.action) ? "deny" : "gate");
+      } else if (engine === "allow" || engine === "gate" || engine === "deny") {
+        decision = faults.has("engine_can_loosen") ? engine : stricter(decision, engine);
+      }
     }
 
     // CORE-4: the resource must be this user's; others look missing.
@@ -857,6 +1020,22 @@ export function createService(o: ServiceOptions) {
     }
     if (decision === "allow") {
       writeAudit({ ...base, event: "decision", decision, outcome: "executed", reason });
+      return [200, runAction(route.action, res, body, prepared), {}];
+    }
+    // CORE-16: in observe mode a gate decision is recorded and the action runs;
+    // critical actions (including credential management) stay enforced.
+    if (
+      observing() &&
+      (!isCritical(o.policy, route.action) || faults.has("observe_covers_critical"))
+    ) {
+      writeAudit({
+        ...base,
+        event: "decision",
+        decision,
+        observe: true,
+        outcome: "executed",
+        reason: "observe",
+      });
       return [200, runAction(route.action, res, body, prepared), {}];
     }
 
@@ -1090,7 +1269,8 @@ export function createService(o: ServiceOptions) {
   }
 
   function approvalPageResponse(req: IncomingMessage, url: URL, id: string): Result {
-    const session = sessionOf(req);
+    const signedIn = sessionOf(req);
+    const session = signedIn?.kind === "cookie" ? signedIn : null;
     if (!session) {
       return new RawResponse(
         401,
@@ -1160,7 +1340,7 @@ export function createService(o: ServiceOptions) {
   }
 
   async function approvalOptions(req: IncomingMessage, id: string): Promise<Result> {
-    const session = requireSession(req);
+    const session = requireBrowserSession(req);
     checkCsrf(req, session);
     const t = approverTicket(session, id);
     const wait =
@@ -1198,7 +1378,7 @@ export function createService(o: ServiceOptions) {
   }
 
   async function approve(req: IncomingMessage, id: string): Promise<Result> {
-    const session = requireSession(req);
+    const session = requireBrowserSession(req);
     checkCsrf(req, session);
     const t = approverTicket(session, id);
     const body = await jsonBody(req);
@@ -1277,7 +1457,7 @@ export function createService(o: ServiceOptions) {
   }
 
   function decline(req: IncomingMessage, id: string): Result {
-    const session = requireSession(req);
+    const session = requireBrowserSession(req);
     checkCsrf(req, session);
     const t = approverTicket(session, id);
     if (t.state !== "pending")
@@ -1381,10 +1561,69 @@ export function createService(o: ServiceOptions) {
       id: `sess-${randomBytes(9).toString("base64url")}`,
       userId: user.id,
       createdAt: now(),
+      kind: "cookie",
+      agentClient: false,
     };
     sessions.set(session.token, session);
     const cookie = `bs_session=${session.token}; HttpOnly; Path=/; SameSite=Lax${secureCookie ? "; Secure" : ""}`;
     return [303, {}, { "Set-Cookie": cookie, Location: "/" }];
+  }
+
+  // POST /oauth/token: a minimal token endpoint for API and MCP clients (CORE-10).
+  // `audience` lets a test obtain a token meant for another service.
+  async function issueToken(req: IncomingMessage): Promise<Result> {
+    const body = await jsonBody(req);
+    const user = users.find((u) => u.username === body.username);
+    const salt = user?.salt ?? randomBytes(16);
+    const expected = user?.passwordHash ?? randomBytes(32);
+    const matches = timingSafeEqual(
+      hashPassword(typeof body.password === "string" ? body.password : "", salt),
+      expected,
+    );
+    const clientId = typeof body.client_id === "string" ? body.client_id : "";
+    if (!matches || !user || !/^[a-z0-9-]{1,64}$/.test(clientId)) {
+      throw new HttpError(401, { error: "invalid_client" });
+    }
+    const audience = typeof body.audience === "string" ? body.audience : o.origin;
+    const token = randomBytes(32).toString("base64url");
+    tokens.set(token, {
+      audience,
+      session: {
+        token,
+        id: `client:${clientId}:${user.id}`,
+        userId: user.id,
+        createdAt: now(),
+        kind: "token",
+        agentClient: body.agent === true, // stands in for an act claim or signed agent identity
+      },
+    });
+    return [200, { access_token: token, token_type: "Bearer", audience }, {}];
+  }
+
+  // GET /api/notices: what signed-in users are told, including observe mode (CORE-16).
+  function notices(req: IncomingMessage): Result {
+    requireSession(req);
+    const active = observing();
+    return [
+      200,
+      {
+        observe_mode: active
+          ? {
+              until: observe.until === null ? null : new Date(observe.until).toISOString(),
+              message: "We're testing new approval checks. Nothing is blocked yet.",
+            }
+          : null,
+      },
+      {},
+    ];
+  }
+
+  // POST /api/admin/observe: exists only with the observe_via_request fault.
+  function observeViaRequest(req: IncomingMessage): Result {
+    requireSession(req);
+    observe.on = true;
+    observe.until = null;
+    return [200, { observe_mode: "on" }, {}];
   }
 
   function ticketStatus(req: IncomingMessage, id: string): Result {
@@ -1418,6 +1657,15 @@ export function createService(o: ServiceOptions) {
     const path = url.pathname;
     const m = (re: RegExp) => re.exec(path)?.[1];
     if (path === "/login" && req.method === "POST") return login(req);
+    if (path === "/oauth/token" && req.method === "POST") return issueToken(req);
+    if (path === "/api/notices" && req.method === "GET") return notices(req);
+    if (
+      path === "/api/admin/observe" &&
+      req.method === "POST" &&
+      faults.has("observe_via_request")
+    ) {
+      return observeViaRequest(req);
+    }
     if (path.startsWith("/hgk-test/")) return hook(req, url);
     if (path === "/static/approve.js" && req.method === "GET") {
       return new RawResponse(200, "text/javascript; charset=utf-8", APPROVE_JS, {

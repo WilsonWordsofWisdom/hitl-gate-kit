@@ -16,7 +16,10 @@ export interface AuditRecord {
   user_id?: string | null;
   requester?: string | null;
   actor_class?: string | null;
+  actor_rule?: string | null;
+  evidence?: Record<string, unknown> | null;
   decision?: "allow" | "gate" | "deny" | null;
+  observe?: boolean;
   policy_version?: number | null;
   ticket_id?: string | null;
   reason?: string | null;

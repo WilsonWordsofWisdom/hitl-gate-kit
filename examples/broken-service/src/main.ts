@@ -14,6 +14,14 @@ const port = Number(env.PORT ?? 8080);
 const environment = (env.HGK_ENVIRONMENT ?? "test") as "test" | "staging" | "production";
 const faults = parseFaults(env.HGK_FAULTS);
 const policy = loadPolicy(new URL("../policy.yaml", import.meta.url), faults);
+// Observe mode (CORE-16) needs two settings: HGK_OBSERVE=1 and an end time.
+const observe =
+  env.HGK_OBSERVE === "1"
+    ? { until: env.HGK_OBSERVE_UNTIL ? Date.parse(env.HGK_OBSERVE_UNTIL) : null }
+    : undefined;
+if (observe && observe.until !== null && Number.isNaN(observe.until)) {
+  throw new Error("HGK_OBSERVE_UNTIL must be a date and time, for example 2026-11-30T18:00:00Z");
+}
 
 const { server } = createService({
   origin: env.HGK_ORIGIN ?? `http://localhost:${port}`,
@@ -22,6 +30,7 @@ const { server } = createService({
   ...(env.HGK_TEST_KEY ? { testKey: env.HGK_TEST_KEY } : {}),
   faults,
   policy,
+  ...(observe ? { observe } : {}),
   users: [
     { username: required("HGK_PRIMARY_USERNAME"), password: required("HGK_PRIMARY_PASSWORD") },
     { username: required("HGK_SECONDARY_USERNAME"), password: required("HGK_SECONDARY_PASSWORD") },

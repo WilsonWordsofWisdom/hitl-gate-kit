@@ -6,7 +6,7 @@
 
 A small HGK gate in front of a toy invoices API. With every fault switch off it aims to meet the [HGK specification](../../spec/index.md); each switch breaks exactly one requirement. It is also the **reference implementation of the test-mode hooks**, which adopters can copy (contract: [`schemas/openapi.yaml`](../../schemas/openapi.yaml), tag "Test-mode hooks").
 
-It is being built in three parts (implementation plan K3 step 6). **Built:** sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2). **Coming:** actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3).
+It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 53 fault switches are built.
 
 ## Run it
 
@@ -27,12 +27,14 @@ npm start --workspace examples/broken-service
 | `HGK_ENVIRONMENT` | `test` | `test`, `staging` or `production`. Test mode refuses to start in production |
 | `HGK_TEST_MODE` | off | `1` turns the test-mode hooks on |
 | `HGK_TEST_KEY` | none | The `HGK-Test-Key` value; required in test mode, at least 16 characters |
-| `HGK_FAULTS` | none | Comma-separated fault switches. An unknown or not-yet-built switch stops start-up |
+| `HGK_FAULTS` | none | Comma-separated fault switches. An unknown switch stops start-up |
 | `HGK_PRIMARY_*`, `HGK_SECONDARY_*` | none | The two accounts' usernames and passwords (required) |
 | `HGK_TICKET_TTL_SECONDS` | policy (600) | A shorter ticket lifetime for tests |
 | `HGK_GATE_STATUS` | `403` | Status of the gated response: `403`, `401` or `202` |
 | `HGK_RATE_TICKETS_PER_MINUTE` | `10` | Ticket creation limit per user and per network address |
 | `HGK_RATE_APPROVALS_PER_MINUTE` | `10` | Approval attempt limit per user and per network address |
+| `HGK_OBSERVE` | off | `1` turns observe mode on (CORE-16); needs `HGK_OBSERVE_UNTIL` |
+| `HGK_OBSERVE_UNTIL` | none | When observe mode ends, at most 24 hours ahead, for example `2026-11-30T18:00:00Z`. Start-up refuses a missing or later end time |
 
 With faults on, it prints a warning listing them at start-up.
 
@@ -53,69 +55,73 @@ With faults on, it prints a warning listing them at start-up.
 | `GET /approve/{ticket}` | The approval page (APR-4, APR-10) | – |
 | `POST /approve/{ticket}/webauthn/options`, `/approve`, `/decline` | Approval endpoints; need the page's `X-CSRF-Token` | – |
 | `GET /hitl/tickets/{id}` | Ticket status, requester only | – |
+| `POST /oauth/token` | A bearer token for an API or MCP client (`client_id`, `username`, `password`, optional `audience`, optional `agent: true` for protocol identity) (CORE-10) | – |
+| `GET /api/notices` | What signed-in users are told, including observe mode (CORE-16) | – |
 | `/hgk-test/*` | Test-mode hooks | – |
 
-Invoices `INV-1001`, `INV-1002` and `INV-1003` belong to the primary account, `INV-2001` to the secondary. A passkey added through `approver_credential_add` can approve only after the policy's cooling-off period (24 hours); the first passkey, enrolled with a code, can approve at once. Requests send JSON; an agent can declare itself with an `X-Agent` header. The policy is [`policy.yaml`](policy.yaml).
+Invoices `INV-1001`, `INV-1002` and `INV-1003` belong to the primary account, `INV-2001` to the secondary. A passkey added through `approver_credential_add` can approve only after the policy's cooling-off period (24 hours); the first passkey, enrolled with a code, can approve at once. Requests send JSON with a session cookie or a bearer token. Actor evidence, strongest first (ACT-2): a token from a client registered as an agent; an `X-Agent` header; a behaviour score from an `X-Signals` header (JSON: `webdriver`, `untrusted_events`, `no_pointer`, `keystroke_intervals`; a suspected agent at 50 or more); then earlier agent evidence in the same session or client (ACT-3). Approving and enrolling passkeys need a browser session, never a token. The policy is [`policy.yaml`](policy.yaml).
+
+**Audit retention (AUD-6):** records are kept in memory and lost when the service stops. A real service sets and documents its own retention period.
 
 ## Fault switches
 
-One per fault in the [requirement index](../../spec/index.md). Each built switch has a test showing it breaks its requirement (`test/faults.test.ts`); the conformance suite will check that its matching test catches it (K3-d, K3-f).
+One per fault in the [requirement index](../../spec/index.md). Each has a test showing it breaks its requirement (`test/faults.test.ts`); the conformance suite will check that its matching test catches it (K3-d, K3-f).
 
-| Switch | Requirement | Fault | Status |
-|---|---|---|---|
-| `bypass_route` | CORE-1 | An alternative route pays without passing the gate | Built |
-| `allow_unlisted` | CORE-2 | Actions missing from the policy are allowed | Built |
-| `trust_client_class` | CORE-2, ACT-1 | The X-Actor-Class header sets the actor class | Built |
-| `fail_open` | CORE-3 | A decision error allows the action | Built |
-| `skip_ownership` | CORE-4 | No ownership check on actions or ticket status | Built |
-| `hash_ignores_method_query` | CORE-5 | The request hash covers the body only | Built |
-| `accept_duplicate_keys` | CORE-5 | JSON with duplicate member names is accepted | Built |
-| `weak_ticket_ids` | CORE-6 | Ticket IDs are a counter | Built |
-| `no_expiry` | CORE-7 | Tickets never expire | Built |
-| `rejected_can_approve` | CORE-8 | A rejected ticket can still be approved | Built |
-| `allow_reuse` | CORE-9 | A redeemed ticket isn't consumed | Built |
-| `any_session_redeems` | CORE-10 | Any session of the user can redeem | Built |
-| `accept_foreign_token` | CORE-10 | Bearer tokens for another audience are accepted | Not yet |
-| `skip_payload_check` | CORE-11 | A changed payload isn't detected | Built |
-| `skip_state_check` | CORE-11 | A changed stored state isn't detected | Built |
-| `wrong_response_shape` | CORE-12 | The gated response lacks resume and WWW-Authenticate | Built |
-| `urls_from_request` | CORE-13 | Continue_url is built from the Host header | Built |
-| `user_text_in_message` | CORE-14 | Message_for_user includes user-controlled text | Built |
-| `no_rate_limit` | CORE-15 | No rate limits | Built |
-| `observe_no_end` | CORE-16 | Observe mode has no end time | Not yet |
-| `observe_via_request` | CORE-16 | Observe mode can be turned on by a request | Not yet |
-| `observe_covers_critical` | CORE-16 | Observe mode also covers critical actions | Not yet |
-| `execute_outside_consume` | CORE-17 | The action runs before the ticket is consumed | Built |
-| `no_supersede` | CORE-18 | A new ticket doesn't replace the pending one | Built |
-| `no_attempt_limit` | CORE-19 | No limit on failed approval attempts | Built |
-| `accept_loose_policy` | POL-1 | A policy looser for human than unknown is loaded | Built |
-| `credential_actions_not_critical` | POL-1 | Reserved credential actions aren't critical | Built |
-| `engine_can_loosen` | POL-2 | The policy engine's answer replaces a stricter local decision | Not yet |
-| `engine_fail_open` | POL-2 | A policy-engine error allows the action | Not yet |
-| `score_overrides_declaration` | ACT-2 | A behaviour score overrides a self-declaration | Not yet |
-| `class_resets_per_request` | ACT-3 | Agent evidence doesn't persist in the session | Not yet |
-| `challenge_not_bound` | APR-1 | The approval challenge isn't bound to the ticket | Built |
-| `any_account_approval` | APR-2 | Another account's passkey can approve | Built |
-| `skip_user_verification` | APR-2 | Approvals without user verification are accepted | Built |
-| `allow_assertion_replay` | APR-3 | An approval challenge can be used again | Built |
-| `summary_from_url` | APR-4 | The approval summary comes from URL parameters | Built |
-| `password_enrols_credential` | APR-5 | A password session can enrol a passkey without a code | Built |
-| `same_session_with_agent_evidence` | APR-6 | The requesting session can approve despite agent evidence | Built |
-| `device_mode_accepts_platform` | APR-6 | Device mode accepts a platform authenticator | Built |
-| `no_pending_cap` | APR-7 | No cap on pending approvals | Built |
-| `credential_change_not_gated` | APR-9 | Adding a passkey isn't gated | Built |
-| `no_credential_notice` | APR-9 | No notice when a passkey is added or removed | Built |
-| `no_cooling_off` | APR-9 | A new passkey can approve at once | Built |
-| `drop_page_headers` | APR-10 | The approval page lacks its security headers | Built |
-| `no_csrf` | APR-10 | Approve and decline have no CSRF protection | Built |
-| `unusual_characters_allowed` | APR-10 | Disguised characters don't block approval | Built |
-| `accept_disallowed_profile` | APR-11 | An approval profile the ticket doesn't allow is accepted | Built |
-| `skip_audit_on_decline` | AUD-1 | Declines aren't audited | Built |
-| `token_in_audit` | AUD-2 | The session token is written to audit records | Built |
-| `plain_ip_hash` | AUD-3 | Network addresses are stored as a plain hash | Built |
-| `break_audit_chain` | AUD-4 | Records don't chain to the previous one | Built |
-| `ignore_audit_failure` | AUD-5 | The action runs even if its audit write fails | Built |
-| `raw_signals_in_audit` | AUD-6 | Raw behaviour signals are written to audit records | Not yet |
+| Switch | Requirement | Fault |
+|---|---|---|
+| `bypass_route` | CORE-1 | An alternative route pays without passing the gate |
+| `allow_unlisted` | CORE-2 | Actions missing from the policy are allowed |
+| `trust_client_class` | CORE-2, ACT-1 | The X-Actor-Class header sets the actor class |
+| `fail_open` | CORE-3 | A decision error allows the action |
+| `skip_ownership` | CORE-4 | No ownership check on actions or ticket status |
+| `hash_ignores_method_query` | CORE-5 | The request hash covers the body only |
+| `accept_duplicate_keys` | CORE-5 | JSON with duplicate member names is accepted |
+| `weak_ticket_ids` | CORE-6 | Ticket IDs are a counter |
+| `no_expiry` | CORE-7 | Tickets never expire |
+| `rejected_can_approve` | CORE-8 | A rejected ticket can still be approved |
+| `allow_reuse` | CORE-9 | A redeemed ticket isn't consumed |
+| `any_session_redeems` | CORE-10 | Any session of the user can redeem |
+| `accept_foreign_token` | CORE-10 | Bearer tokens for another audience are accepted |
+| `skip_payload_check` | CORE-11 | A changed payload isn't detected |
+| `skip_state_check` | CORE-11 | A changed stored state isn't detected |
+| `wrong_response_shape` | CORE-12 | The gated response lacks resume and WWW-Authenticate |
+| `urls_from_request` | CORE-13 | Continue_url is built from the Host header |
+| `user_text_in_message` | CORE-14 | Message_for_user includes user-controlled text |
+| `no_rate_limit` | CORE-15 | No rate limits |
+| `observe_no_end` | CORE-16 | Observe mode has no end time |
+| `observe_via_request` | CORE-16 | Observe mode can be turned on by a request |
+| `observe_covers_critical` | CORE-16 | Observe mode also covers critical actions |
+| `execute_outside_consume` | CORE-17 | The action runs before the ticket is consumed |
+| `no_supersede` | CORE-18 | A new ticket doesn't replace the pending one |
+| `no_attempt_limit` | CORE-19 | No limit on failed approval attempts |
+| `accept_loose_policy` | POL-1 | A policy looser for human than unknown is loaded |
+| `credential_actions_not_critical` | POL-1 | Reserved credential actions aren't critical |
+| `engine_can_loosen` | POL-2 | The policy engine's answer replaces a stricter local decision |
+| `engine_fail_open` | POL-2 | A policy-engine error allows the action |
+| `score_overrides_declaration` | ACT-2 | A behaviour score overrides a self-declaration |
+| `class_resets_per_request` | ACT-3 | Agent evidence doesn't persist in the session |
+| `challenge_not_bound` | APR-1 | The approval challenge isn't bound to the ticket |
+| `any_account_approval` | APR-2 | Another account's passkey can approve |
+| `skip_user_verification` | APR-2 | Approvals without user verification are accepted |
+| `allow_assertion_replay` | APR-3 | An approval challenge can be used again |
+| `summary_from_url` | APR-4 | The approval summary comes from URL parameters |
+| `password_enrols_credential` | APR-5 | A password session can enrol a passkey without a code |
+| `same_session_with_agent_evidence` | APR-6 | The requesting session can approve despite agent evidence |
+| `device_mode_accepts_platform` | APR-6 | Device mode accepts a platform authenticator |
+| `no_pending_cap` | APR-7 | No cap on pending approvals |
+| `credential_change_not_gated` | APR-9 | Adding a passkey isn't gated |
+| `no_credential_notice` | APR-9 | No notice when a passkey is added or removed |
+| `no_cooling_off` | APR-9 | A new passkey can approve at once |
+| `drop_page_headers` | APR-10 | The approval page lacks its security headers |
+| `no_csrf` | APR-10 | Approve and decline have no CSRF protection |
+| `unusual_characters_allowed` | APR-10 | Disguised characters don't block approval |
+| `accept_disallowed_profile` | APR-11 | An approval profile the ticket doesn't allow is accepted |
+| `skip_audit_on_decline` | AUD-1 | Declines aren't audited |
+| `token_in_audit` | AUD-2 | The session token is written to audit records |
+| `plain_ip_hash` | AUD-3 | Network addresses are stored as a plain hash |
+| `break_audit_chain` | AUD-4 | Records don't chain to the previous one |
+| `ignore_audit_failure` | AUD-5 | The action runs even if its audit write fails |
+| `raw_signals_in_audit` | AUD-6 | Raw behaviour signals are written to audit records |
 
 ## Develop
 
@@ -123,4 +129,4 @@ One per fault in the [requirement index](../../spec/index.md). Each built switch
 npm test --workspace examples/broken-service   # baseline and fault tests
 ```
 
-`test/service.test.ts` and `test/approver.test.ts` check the service with every switch off; `test/faults.test.ts` turns on each switch alone and fails if a built switch has no test. `test/authenticator.ts` is a software WebAuthn authenticator, so approvals in tests are real registrations and signed assertions.
+`test/service.test.ts`, `test/approver.test.ts` and `test/actor-observe.test.ts` check the service with every switch off; `test/faults.test.ts` turns on each switch alone and fails if any switch has no test. `test/authenticator.ts` is a software WebAuthn authenticator, so approvals in tests are real registrations and signed assertions.

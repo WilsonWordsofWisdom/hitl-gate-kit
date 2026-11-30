@@ -66,59 +66,9 @@ export const FAULTS = {
 
 export type Fault = keyof typeof FAULTS;
 
-// Switches whose fault is built. The others arrive with the rest of broken-service
-// (K3-b3: actor evidence, observe mode, policy engine, bearer tokens).
-const IMPLEMENTED = new Set<Fault>([
-  "bypass_route",
-  "allow_unlisted",
-  "trust_client_class",
-  "fail_open",
-  "skip_ownership",
-  "hash_ignores_method_query",
-  "accept_duplicate_keys",
-  "weak_ticket_ids",
-  "no_expiry",
-  "allow_reuse",
-  "any_session_redeems",
-  "skip_payload_check",
-  "skip_state_check",
-  "wrong_response_shape",
-  "urls_from_request",
-  "user_text_in_message",
-  "no_rate_limit",
-  "execute_outside_consume",
-  "no_supersede",
-  "accept_loose_policy",
-  "credential_actions_not_critical",
-  "token_in_audit",
-  "plain_ip_hash",
-  "break_audit_chain",
-  "ignore_audit_failure",
-  // K3-b2: the approver
-  "rejected_can_approve",
-  "no_attempt_limit",
-  "challenge_not_bound",
-  "any_account_approval",
-  "skip_user_verification",
-  "allow_assertion_replay",
-  "summary_from_url",
-  "password_enrols_credential",
-  "same_session_with_agent_evidence",
-  "device_mode_accepts_platform",
-  "no_pending_cap",
-  "credential_change_not_gated",
-  "no_credential_notice",
-  "no_cooling_off",
-  "drop_page_headers",
-  "no_csrf",
-  "unusual_characters_allowed",
-  "accept_disallowed_profile",
-  "skip_audit_on_decline",
-]);
-
 export type Faults = ReadonlySet<Fault>;
 
-/** Parses HGK_FAULTS ("a,b"). Unknown or not-yet-built switches stop start-up. */
+/** Parses HGK_FAULTS ("a,b"). An unknown switch stops start-up. */
 export function parseFaults(value: string | undefined): Faults {
   const names = (value ?? "")
     .split(",")
@@ -126,11 +76,7 @@ export function parseFaults(value: string | undefined): Faults {
     .filter(Boolean);
   const unknown = names.filter((n) => !(n in FAULTS));
   if (unknown.length > 0) throw new Error(`Unknown fault switch: ${unknown.join(", ")}`);
-  const pending = names.filter((n) => !IMPLEMENTED.has(n as Fault));
-  if (pending.length > 0) {
-    throw new Error(`Fault switch not built yet: ${pending.join(", ")}`);
-  }
   return new Set(names as Fault[]);
 }
 
-export const implementedFaults = (): Fault[] => [...IMPLEMENTED];
+export const allFaults = (): Fault[] => Object.keys(FAULTS) as Fault[];
