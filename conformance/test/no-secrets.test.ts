@@ -92,9 +92,9 @@ describe("check-config never prints credentials", () => {
     expect(out).toMatch(/target\.base_url/);
   });
 
-  it("still names unset variables, which is what CodeQL flagged", () => {
+  it("names the config fields whose variable is unset", () => {
     const { code, out } = run(sample, [], {});
     expect(code).toBe(1);
-    expect(out).toContain("HGK_SECONDARY_PASSWORD");
+    expect(out).toContain("accounts.secondary.password_env");
   });
 });

@@ -28,7 +28,14 @@ export interface HgkConfig {
   target: { base_url: string; environment: "test" | "staging" | "production" };
   sign_in: { path: string; username_field: string; password_field: string };
   accounts: { primary: Account; secondary: Account };
-  approver: { driver: "webauthn-virtual" | "manual" };
+  approver: {
+    driver: "webauthn-virtual" | "manual";
+    register_options?: string;
+    register_verify?: string;
+    approve_button?: string;
+    decline_button?: string;
+    manual_timeout_seconds?: number;
+  };
   gate: {
     status?: 403 | 401 | 202;
     observe_mode?: boolean;
@@ -43,6 +50,7 @@ export interface HgkConfig {
     audit_export: string;
     notification_log: string;
     inject?: string;
+    reset?: string;
     ticket_lifetime_seconds?: number;
   };
   gated_actions: GatedAction[];
@@ -135,14 +143,18 @@ export function loadConfig(file: string): HgkConfig {
   return parseConfig(text, file);
 }
 
-/** Names of the environment variables the config needs that aren't set; never their values. */
+/**
+ * The config fields whose environment variable isn't set, for example
+ * "accounts.secondary.password_env". Field names, not variable names or values, so
+ * nothing read from a credential field is ever printed.
+ */
 export function missingEnv(config: HgkConfig, env: NodeJS.ProcessEnv = process.env): string[] {
-  const names = [
-    ...[config.accounts.primary, config.accounts.secondary].flatMap((a) => [
-      a.username_env,
-      a.password_env,
-    ]),
-    config.hooks.test_key_env,
+  const fields: [string, string][] = [
+    ["accounts.primary.username_env", config.accounts.primary.username_env],
+    ["accounts.primary.password_env", config.accounts.primary.password_env],
+    ["accounts.secondary.username_env", config.accounts.secondary.username_env],
+    ["accounts.secondary.password_env", config.accounts.secondary.password_env],
+    ["hooks.test_key_env", config.hooks.test_key_env],
   ];
-  return names.filter((n) => !env[n]);
+  return fields.filter(([, variable]) => !env[variable]).map(([field]) => field);
 }

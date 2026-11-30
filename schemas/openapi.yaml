@@ -30,8 +30,8 @@ tags:
       - Every call carries the `HGK-Test-Key` header, compared in constant time with a key set in
         the service's environment. A missing or wrong key, or test mode being off, gives the same
         `404`, so the hooks can't be discovered.
-      - Hooks read state or inject failures. They never approve, redeem or change a ticket, and
-        never sign anyone in.
+      - Hooks read state, inject failures, or reset a test account. They never approve or redeem
+        a ticket, and never sign anyone in.
       - Hook calls are not audit events and don't count towards rate limits.
 paths:
   /{gated_action_path}:
@@ -100,6 +100,73 @@ paths:
           description: Not signed in.
         "404":
           description: Unknown ticket, or another requester's; the two look the same.
+  /webauthn/register/options:
+    post:
+      tags: [Approval]
+      operationId: registerOptions
+      summary: Passkey registration options for the signed-in account (APR-5, APR-9).
+      description: |
+        The conformance suite's webauthn-virtual driver enrols test passkeys through this
+        endpoint and the next. The first passkey needs an enrolment code (from the
+        enrolment_code hook in test mode); later ones are added through the gated
+        approver_credential_add action. Paths are configurable (approver.register_options,
+        approver.register_verify).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enrolment_code: { type: string }
+      responses:
+        "200":
+          description: Options for navigator.credentials.create, and the challenge's ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [options, challenge_id]
+                properties:
+                  options:
+                    type: object
+                    description: PublicKeyCredentialCreationOptionsJSON (base64url binary fields), userVerification required.
+                  challenge_id: { type: string }
+        "401":
+          description: Not signed in.
+        "403":
+          description: No valid enrolment code, or the sign-in isn't recent enough.
+  /webauthn/register/verify:
+    post:
+      tags: [Approval]
+      operationId: registerVerify
+      summary: Stores the first passkey from a registration response (APR-5).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, response]
+              properties:
+                challenge_id: { type: string }
+                response:
+                  type: object
+                  description: RegistrationResponseJSON (base64url binary fields).
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [credential_id]
+                properties:
+                  credential_id: { type: string }
+        "400":
+          description: The registration doesn't verify.
+        "403":
+          description: The account already has a passkey; add others through the gated action.
   /approve/{ticket_id}/webauthn/options:
     post:
       tags: [Approval]
@@ -293,6 +360,35 @@ paths:
                         channel: { type: string, description: "For example email, sms, in_app." }
                         kind: { enum: [credential_added, credential_removed, recovery_changed] }
                         text: { type: string }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+  /hgk-test/reset:
+    post:
+      tags: [Test-mode hooks]
+      operationId: hookReset
+      summary: Return a test account and its test data to their starting state.
+      description: |
+        Removes the account's approver credentials, its tickets, any cool-down after a
+        decline, its rate-limit counters and its notification log, and restores the test data
+        the configured gated actions use (for example, an invoice paid in the last run is
+        unpaid again), so every action can be gated again. Audit records are kept: they are
+        append-only (AUD-4). The suite calls this before enrolling
+        each run's passkeys; each run uses a fresh virtual authenticator, which needs a fresh
+        first passkey (APR-5).
+      security: [{ testKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username]
+              properties:
+                username: { type: string }
+      responses:
+        "204":
+          description: Reset.
         "404":
           $ref: "#/components/responses/HookNotFound"
   /hgk-test/inject:

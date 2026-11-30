@@ -34,37 +34,37 @@ afterEach(() => {
 });
 
 describe("check-config", () => {
-  it("exits 0 for a valid config with its variables set", () => {
-    expect(main(["check-config", "--config", writeConfig(sample)])).toBe(0);
+  it("exits 0 for a valid config with its variables set", async () => {
+    expect(await main(["check-config", "--config", writeConfig(sample)])).toBe(0);
   });
 
-  it("exits 1 and explains an invalid config", () => {
+  it("exits 1 and explains an invalid config", async () => {
     const file = writeConfig(sample.replace("environment: test", "environment: live"));
-    expect(main(["check-config", "--config", file])).toBe(1);
+    expect(await main(["check-config", "--config", file])).toBe(1);
     expect(errors.join()).toMatch(/is not a valid HGK config:[\s\S]*target\.environment/);
   });
 
-  it("exits 1 for production without --allow-production", () => {
+  it("exits 1 for production without --allow-production", async () => {
     const file = writeConfig(sample.replace("environment: test", "environment: production"));
-    expect(main(["check-config", "--config", file])).toBe(1);
+    expect(await main(["check-config", "--config", file])).toBe(1);
     expect(errors.join()).toMatch(/Refusing to run/);
-    expect(main(["check-config", "--config", file, "--allow-production"])).toBe(0);
+    expect(await main(["check-config", "--config", file, "--allow-production"])).toBe(0);
   });
 
-  it("exits 1 naming unset variables", () => {
+  it("exits 1 naming unset variables", async () => {
     vi.stubEnv("HGK_SECONDARY_PASSWORD", "");
-    expect(main(["check-config", "--config", writeConfig(sample)])).toBe(1);
-    expect(errors.join()).toMatch(/HGK_SECONDARY_PASSWORD/);
+    expect(await main(["check-config", "--config", writeConfig(sample)])).toBe(1);
+    expect(errors.join()).toMatch(/accounts\.secondary\.password_env/);
   });
 
-  it("exits 1 for a missing file", () => {
-    expect(main(["check-config", "--config", "/nonexistent/hgk.config.yaml"])).toBe(1);
+  it("exits 1 for a missing file", async () => {
+    expect(await main(["check-config", "--config", "/nonexistent/hgk.config.yaml"])).toBe(1);
     expect(errors.join()).toMatch(/can't be read/);
   });
 
-  it("exits 2 for usage errors", () => {
-    expect(main([])).toBe(2);
-    expect(main(["check-config"])).toBe(2);
-    expect(main(["check-config", "--config", "x", "--unknown"])).toBe(2);
+  it("exits 2 for usage errors", async () => {
+    expect(await main([])).toBe(2);
+    expect(await main(["check-config"])).toBe(2);
+    expect(await main(["check-config", "--config", "x", "--unknown"])).toBe(2);
   });
 });

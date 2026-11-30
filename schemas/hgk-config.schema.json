@@ -49,7 +49,12 @@
       "additionalProperties": false,
       "required": ["driver"],
       "properties": {
-        "driver": { "enum": ["webauthn-virtual", "manual"] }
+        "driver": { "enum": ["webauthn-virtual", "manual"] },
+        "register_options": { "$ref": "#/$defs/path", "description": "Passkey registration options endpoint (schemas/openapi.yaml, tag Approval). Default /webauthn/register/options." },
+        "register_verify": { "$ref": "#/$defs/path", "description": "Passkey registration verification endpoint. Default /webauthn/register/verify." },
+        "approve_button": { "type": "string", "minLength": 1, "description": "CSS selector of the approval page's approve button. Default #approve." },
+        "decline_button": { "type": "string", "minLength": 1, "description": "CSS selector of the decline button. Default #decline." },
+        "manual_timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 3600, "description": "How long the manual driver waits for a person. Default 300." }
       }
     },
     "gate": {
@@ -83,6 +88,7 @@
         "policy_export": { "$ref": "#/$defs/path", "description": "Returns the loaded policy (POL-1)." },
         "audit_export": { "$ref": "#/$defs/path", "description": "Returns audit records as written (HGK-Audit)." },
         "notification_log": { "$ref": "#/$defs/path", "description": "Returns notices sent to test accounts (APR-9)." },
+        "reset": { "$ref": "#/$defs/path", "description": "Returns a test account and its test data to their starting state before a run (passkeys, tickets, cool-downs, rate counters, the data the gated actions use), so the suite can run repeatedly against the same environment. Without it, reset the test environment between runs." },
         "inject": { "$ref": "#/$defs/path", "description": "Turns failure injection on or off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped." },
         "ticket_lifetime_seconds": { "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.", "type": "integer", "minimum": 1, "maximum": 600 }
       }

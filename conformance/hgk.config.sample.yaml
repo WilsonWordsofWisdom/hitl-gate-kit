@@ -39,6 +39,7 @@ hooks: # test-mode hooks (contract: ../schemas/openapi.yaml, tag "Test-mode hook
   audit_export: /hgk-test/audit
   notification_log: /hgk-test/notifications
   inject: /hgk-test/inject # optional: failure injection for CORE-3, AUD-5, POL-2
+  reset: /hgk-test/reset # optional, recommended: resets the test accounts so the suite can run again
   ticket_lifetime_seconds: 30
 
 gated_actions: # your own actions, mapped onto the same tests

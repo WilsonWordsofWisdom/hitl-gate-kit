@@ -382,6 +382,34 @@ describe("test-mode hooks", () => {
     expect((await off.hook("/hgk-test/policy")).status).toBe(404);
   });
 
+  it("reset a test account so it can enrol again; audit records are kept", async () => {
+    const s = await start();
+    const cookie = await s.login();
+    await s.enrol(cookie);
+    const id = await s.requestPayment(cookie);
+    s.approve(id);
+    await s.call("/api/invoices/INV-1001/pay", {
+      cookie,
+      body: { amount: "1250.00", currency: "GBP" },
+      headers: { "hitl-ticket": id },
+    });
+    expect(s.internals.invoices.get("INV-1001")?.status).toBe("paid");
+    const before = (await s.hook("/hgk-test/audit")).json.records as unknown[];
+    expect((await s.hook("/hgk-test/reset", { body: { username: PRIMARY.username } })).status).toBe(
+      204,
+    );
+    expect(s.internals.credentials.size).toBe(0);
+    expect((await s.call(`/hitl/tickets/${id}`, { cookie })).status).toBe(404);
+    expect(s.internals.invoices.get("INV-1001")?.status).toBe("unpaid");
+    expect(((await s.hook("/hgk-test/audit")).json.records as unknown[]).length).toBe(
+      before.length,
+    );
+    await expect(s.enrol(await s.login())).resolves.toBeDefined();
+    expect((await s.call("/hgk-test/reset", { body: { username: PRIMARY.username } })).status).toBe(
+      404,
+    );
+  });
+
   it("export the policy and reset injections", async () => {
     const s = await start();
     expect(schemaErrors("policy", (await s.hook("/hgk-test/policy")).json)).toEqual([]);
