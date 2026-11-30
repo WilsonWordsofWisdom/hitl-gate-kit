@@ -62,6 +62,7 @@ const DEFAULT_SIGNALS: { weights: Record<string, number>; threshold: number } = 
   threshold: 50,
 };
 const OBSERVE_MAX_MS = 24 * 3_600_000;
+const TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange";
 
 interface Invoice {
   id: string;
@@ -287,7 +288,7 @@ export function createService(o: ServiceOptions) {
     { ts: string; channel: string; kind: string; text: string }[]
   >();
   const declinedUntil = new Map<string, number>();
-  const tokens = new Map<string, { session: Session; audience: string }>();
+  const tokens = new Map<string, { session: Session; audience: string; act?: { sub: string } }>();
   const earlierEvidence = new Map<string, ActorClass>(); // ACT-3, per requester
   const signals = o.signals ?? DEFAULT_SIGNALS;
   // CORE-16: observe mode comes from configuration, with an end time at most 24 h ahead.
@@ -1531,7 +1532,9 @@ export function createService(o: ServiceOptions) {
       const body = await jsonBody(req);
       const user = users.find((u) => u.username === body.username);
       if (!user) throw new HttpError(404, { error: "not_found" });
-      for (const c of userCredentials(user.id)) credentials.delete(c.id);
+      if (body.scope !== "tickets") {
+        for (const c of userCredentials(user.id)) credentials.delete(c.id);
+      }
       for (const [id, t] of tickets) if (t.userId === user.id) tickets.delete(id);
       for (const key of counters.keys()) if (key.endsWith(`:${user.id}`)) counters.delete(key);
       declinedUntil.delete(user.id);
@@ -1592,6 +1595,7 @@ export function createService(o: ServiceOptions) {
   // `audience` lets a test obtain a token meant for another service.
   async function issueToken(req: IncomingMessage): Promise<Result> {
     const body = await jsonBody(req);
+    if (body.grant_type === TOKEN_EXCHANGE) return exchangeToken(body);
     const user = users.find((u) => u.username === body.username);
     const salt = user?.salt ?? randomBytes(16);
     const expected = user?.passwordHash ?? randomBytes(32);
@@ -1617,6 +1621,43 @@ export function createService(o: ServiceOptions) {
       },
     });
     return [200, { access_token: token, token_type: "Bearer", audience }, {}];
+  }
+
+  // RFC 8693 token exchange: a subject token (the user's, held by the client) plus an
+  // actor gives a delegated token whose act claim names that actor. The requester then
+  // includes the actor (CORE-10), and act makes the request a declared agent (ACT-4).
+  function exchangeToken(body: Record<string, unknown>): Result {
+    const subject = tokens.get(typeof body.subject_token === "string" ? body.subject_token : "");
+    const actor = typeof body.actor === "string" ? body.actor : "";
+    if (!subject || subject.audience !== o.origin || !/^[a-z0-9-]{1,64}$/.test(actor)) {
+      throw new HttpError(400, { error: "invalid_grant" });
+    }
+    const audience = typeof body.audience === "string" ? body.audience : o.origin;
+    const token = randomBytes(32).toString("base64url");
+    const base = subject.session.id.replace(/:actor:.*$/, "");
+    tokens.set(token, {
+      audience,
+      act: { sub: actor },
+      session: {
+        token,
+        id: faults.has("ignore_actor_in_requester") ? base : `${base}:actor:${actor}`,
+        userId: subject.session.userId,
+        createdAt: now(),
+        kind: "token",
+        agentClient: true, // an act claim in a validated token: protocol identity (ACT-4)
+      },
+    });
+    return [
+      200,
+      {
+        access_token: token,
+        issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+        token_type: "Bearer",
+        audience,
+        act: { sub: actor },
+      },
+      {},
+    ];
   }
 
   // GET /api/notices: what signed-in users are told, including observe mode (CORE-16).

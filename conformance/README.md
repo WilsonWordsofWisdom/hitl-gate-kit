@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the first three tests. **Coming:** the full test catalogue (about 30 tests), the reports and the Docker image. Until the catalogue is complete, no level can be met.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the Level 1 tests for the gate, tickets, responses, policy and actor class (34 tests). **Coming:** the approver tests (K3-d2), the Level 2 tests (K3-d3), the reports and the Docker image. Until the catalogue is complete, no level can be met.
 
 ## Adopting the suite
 
@@ -49,7 +49,7 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `policy_export` | Read the policy the service loaded (POL-1) |
 | `audit_export` | Read audit records as written (HGK-Audit) |
 | `notification_log` | Read notices sent to the test accounts, such as passkey changes (APR-9) |
-| `reset` (optional, recommended) | Return a test account and its test data to their starting state before a run, so the suite can run again against the same environment. Without it, reset or redeploy the test environment between runs |
+| `reset` (optional, recommended) | Return a test account and its test data to their starting state before a run, so the suite can run again against the same environment; with `scope: "tickets"` it keeps the passkeys, and the suite uses that between tests. Without it, reset or redeploy the test environment between runs |
 | `inject` (optional) | Turn failures on and off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped |
 | `ticket_lifetime_seconds` | Not a path: the shortened ticket lifetime your test mode uses, so expiry is tested in seconds (CORE-7) |
 
@@ -84,6 +84,10 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `hooks.reset` | No (recommended) | The reset hook; without it, only the first run against an environment can enrol its test passkeys |
 | `hooks.ticket_lifetime_seconds` | No | Your test mode's shortened ticket lifetime |
 | `gated_actions[]` | Yes (at least one) | `name`, `method`, `path`, and optionally `resource_id`, `body`, `critical` |
+| `gated_actions[].alternate_paths` | No | Other routes that perform the same action (another method, API version or client); each must be gated or refused (CORE-1). Without it, that test is skipped |
+| `gated_actions[].state_change` | No | An allowed request that changes the resource's stored state; `{marker}` in its body is replaced with text the suite then looks for in messages (CORE-11, CORE-14). Without it, those tests are skipped |
+| `unlisted_action` | No | A state-changing route your policy doesn't list, which must be denied (CORE-2) |
+| `tokens.valid_env`, `tokens.foreign_env`, `tokens.delegated_env`, `tokens.other_actor_env` | No | Environment variables holding bearer tokens for the primary account: one for this service, one for another service, and two RFC 8693 delegated tokens with different actors (CORE-10). Without them, those tests are skipped |
 
 ### 6. Check the config
 
@@ -111,6 +115,8 @@ HGK Level 1: FAIL (23 not passed yet) · Level 2: FAIL (37 not passed yet) · 3 
 A level is met only when every requirement it needs has passed; untested requirements count against it, so no level can be met until the catalogue is complete (K3-d).
 
 Exit codes: 0 the required level is met (without `--require-level`: no test failed); 1 not met, or a test failed; 2 usage error; 3 the run could not start (target unreachable, sign-in, hooks or enrolment failed), with the reason printed.
+
+**Skipped tests count against a level.** A test skips, with its reason, when its input isn't configured (for example no `tokens`), so configure everything you can. **Test-mode limits:** a run creates many tickets; set generous rate limits in test mode, or the gate's own limits will refuse the suite's requests.
 
 **Browser:** the `webauthn-virtual` driver uses Playwright's Chromium. Install it once with `npx playwright install --only-shell chromium`, or set `HGK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome. The Docker image (K3) will include it.
 

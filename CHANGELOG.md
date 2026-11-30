@@ -18,3 +18,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - `examples/broken-service`, part 3: actor evidence, observe mode, a policy-engine stub and bearer tokens; all 53 fault switches built.
 - Conformance suite: the test runner, the `webauthn-virtual` and `manual` approver drivers, the first tests, and a reset hook for repeatable runs.
 - Specification: delegated tokens (RFC 8693: ACT-4, APR-12, CORE-10's actor binding) and an HGK `authorization_details` type (RFC 9396) for identity-provider approver profiles.
+- Conformance suite: the Level 1 tests for the gate, tickets, responses, policy and actor class (34 tests), checked against every matching `broken-service` fault switch; RFC 8693 token exchange in `broken-service`.

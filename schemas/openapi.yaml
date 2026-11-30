@@ -392,6 +392,12 @@ paths:
               required: [username]
               properties:
                 username: { type: string }
+                scope:
+                  description: |
+                    "all" (the default) as above. "tickets" keeps the approver credentials and
+                    resets everything else; the suite uses it between tests, so each test
+                    starts without leftover tickets.
+                  enum: [all, tickets]
       responses:
         "204":
           description: Reset.

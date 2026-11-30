@@ -329,3 +329,15 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Why:** RAR solves "show the person exactly what they are approving" at an identity provider, the same problem the approval page solves for WebAuthn (APR-4), and gives every identity provider one description of a gated action. But RFC 9396 stores consent as a reusable grant and leaves replay and per-transaction binding to the implementer (sections 6, 11.2, 12), so the profile rules turn it into a one-time, ticket-bound approval.
 **Not adopted:** RAR as a core or Level 1 requirement (the WebAuthn profile doesn't need it, and identity-provider support is still thin); a scoped delegated token as approval (APR-12).
 **Sources:** RFC 9396 (read in full); a vendor article on scoping agent permissions with RAR (MojoAuth, 2026-08-06), whose "token exchange says who, RAR says what" pairing goes beyond the RFC, which doesn't mention RFC 8693.
+
+## 2026-11-30: Test catalogue, part 1: the gate, tickets, responses, policy (K3-d1)
+
+**Delivered:** 34 conformance tests covering CORE-1 to CORE-7, CORE-9 to CORE-14, CORE-17, POL-1, POL-2 and ACT-1, each tagged with its requirement IDs exactly as `spec/index.md` lists them (a unit test checks that). Against `broken-service` with no faults, every test passes and none skips. An integration test reads the index to learn which tests should catch each fault switch, runs them with that switch on, and requires a failure: 23 switches are caught so far; the approver and Level 2 switches follow with their tests (K3-d2, K3-d3).
+
+**Choices (open to owner review):**
+
+- **New optional config inputs:** `gated_actions[].alternate_paths` (CORE-1), `gated_actions[].state_change` with a `{marker}` placeholder (CORE-11, CORE-14), `unlisted_action` (CORE-2), and `tokens` naming environment variables for a valid token, a token for another service, and two RFC 8693 delegated tokens with different actors (CORE-10). A test whose input isn't configured is skipped with its reason, and a skip still blocks the level, so adopters are pushed to configure everything.
+- **Reset between tests:** the reset hook gains `scope: "tickets"`, which keeps the passkeys and resets everything else; the suite calls it after every test, so pending caps and leftover tickets don't leak between tests.
+- **Black-box limits, stated in the tests:** CORE-17 (atomic consume) is checked by 20 concurrent retries and the ticket ending `consumed`; the full check is `broken-service`'s `execute_outside_consume` switch. CORE-6 (entropy) checks that ticket IDs differ in at least 22 base64url characters (132 bits), not true randomness. CORE-7 waits for expiry only when `hooks.ticket_lifetime_seconds` is 60 or less. ACT-1 reads the class from the audit export.
+- **`broken-service`:** RFC 8693 token exchange on its token endpoint (delegated tokens carry `act`; their requester includes the actor) and the `ignore_actor_in_requester` switch, now built (54 switches).
+- **Fault checks pass if any listed test fails.** A stricter one-test-per-switch check, and running every switch in CI, come with the CI self-test (K3-f).

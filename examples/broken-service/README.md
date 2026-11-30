@@ -6,7 +6,7 @@
 
 A small HGK gate in front of a toy invoices API. With every fault switch off it aims to meet the [HGK specification](../../spec/index.md); each switch breaks exactly one requirement. It is also the **reference implementation of the test-mode hooks**, which adopters can copy (contract: [`schemas/openapi.yaml`](../../schemas/openapi.yaml), tag "Test-mode hooks").
 
-It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 53 fault switches are built.
+It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 54 fault switches are built; three more, for the RFC 8693 and approval rules, arrive with their tests (K3-d2, K3-d3).
 
 ## Run it
 
@@ -55,7 +55,8 @@ With faults on, it prints a warning listing them at start-up.
 | `GET /approve/{ticket}` | The approval page (APR-4, APR-10) | – |
 | `POST /approve/{ticket}/webauthn/options`, `/approve`, `/decline` | Approval endpoints; need the page's `X-CSRF-Token` | – |
 | `GET /hitl/tickets/{id}` | Ticket status, requester only | – |
-| `POST /oauth/token` | A bearer token for an API or MCP client (`client_id`, `username`, `password`, optional `audience`, optional `agent: true` for protocol identity, standing in for an RFC 8693 `act` claim until the token-exchange endpoint arrives in K3-d) (CORE-10) | – |
+| `POST /oauth/token` | A bearer token for an API or MCP client (`client_id`, `username`, `password`, optional `audience`, optional `agent: true` for protocol identity, standing in for an agent identity; for a real RFC 8693 delegated token use the token-exchange grant below) (CORE-10) | – |
+| `POST /oauth/token` with `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange` | RFC 8693 token exchange: `subject_token` (a user token) and `actor` give a delegated token with an `act` claim; its requester includes the actor (CORE-10) and it is a declared agent (ACT-4) | – |
 | `GET /api/notices` | What signed-in users are told, including observe mode (CORE-16) | – |
 | `/hgk-test/*` | Test-mode hooks | – |
 
@@ -81,6 +82,7 @@ One per fault in the [requirement index](../../spec/index.md). Each has a test s
 | `rejected_can_approve` | CORE-8 | A rejected ticket can still be approved |
 | `allow_reuse` | CORE-9 | A redeemed ticket isn't consumed |
 | `any_session_redeems` | CORE-10 | Any session of the user can redeem |
+| `ignore_actor_in_requester` | CORE-10 | A delegated token's actor isn't part of the requester |
 | `accept_foreign_token` | CORE-10 | Bearer tokens for another audience are accepted |
 | `skip_payload_check` | CORE-11 | A changed payload isn't detected |
 | `skip_state_check` | CORE-11 | A changed stored state isn't detected |

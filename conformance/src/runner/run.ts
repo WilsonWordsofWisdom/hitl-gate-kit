@@ -96,7 +96,7 @@ export async function runSuite(
     (config.approver.driver === "manual"
       ? new ManualDriver(config)
       : new WebAuthnVirtualDriver(config));
-  const ctx = makeContext(config, driver, accounts, as, testKey);
+  const ctx = makeContext(config, driver, accounts, as, testKey, env);
   try {
     const policy = await ctx.hook(config.hooks.policy_export);
     if (policy.status !== 200) {
@@ -149,7 +149,13 @@ export async function runSuite(
             ? err.message
             : `Error: ${(err as Error).message}`;
       }
+      // Clean up so the next test starts afresh: failures off, no leftover tickets.
       if (config.hooks.inject) await ctx.hook(config.hooks.inject, { method: "DELETE" });
+      if (config.hooks.reset) {
+        for (const a of [accounts.primary, accounts.secondary]) {
+          await ctx.hook(config.hooks.reset, { body: { username: a.username, scope: "tickets" } });
+        }
+      }
       const result: TestResult = {
         id: t.id,
         title: t.title,

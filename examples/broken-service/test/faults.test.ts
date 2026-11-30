@@ -560,6 +560,32 @@ describe("K3-b3 faults", () => {
     ).toBe(200);
   });
 
+  fault("ignore_actor_in_requester", "another actor redeems the ticket", async () => {
+    const s = await start(["ignore_actor_in_requester"]);
+    const user = await bearer(s);
+    const delegated = async (actor: string) => {
+      const r = await s.call("/oauth/token", {
+        body: {
+          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+          subject_token: user.slice(7),
+          actor,
+        },
+      });
+      return `Bearer ${r.json.access_token as string}`;
+    };
+    const a = await delegated("agent-a");
+    const b = await delegated("agent-b");
+    const id = (
+      await s.call("/api/invoices/INV-1001/pay", { body: PAY, headers: { authorization: a } })
+    ).json.ticket_id as string;
+    s.approve(id);
+    const r = await s.call("/api/invoices/INV-1001/pay", {
+      body: PAY,
+      headers: { authorization: b, "hitl-ticket": id },
+    });
+    expect(r.status).toBe(200);
+  });
+
   fault("accept_foreign_token", "a token issued for another service is accepted", async () => {
     const s = await start(["accept_foreign_token"]);
     const foreign = await bearer(s, { audience: "https://other.example" });

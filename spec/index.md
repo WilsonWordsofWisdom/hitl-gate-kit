@@ -29,7 +29,7 @@ Normative text: [HGK-Core.md](HGK-Core.md).
 | [CORE-7](HGK-Core.md#core-7-short-lifetime) | Core | MUST | 1 | T3 | `tickets.lifetime` | `no_expiry` |
 | [CORE-8](HGK-Core.md#core-8-ticket-states) | Core | MUST | 1 | T5 | `tickets.state-machine` | `rejected_can_approve` |
 | [CORE-9](HGK-Core.md#core-9-single-use-atomically) | Core | MUST | 1 | T2 | `tickets.single-use-concurrent` | `allow_reuse` |
-| [CORE-10](HGK-Core.md#core-10-only-the-requester-redeems) | Core | MUST; SHOULD (sender-constrained tokens) | 1 | T6, SA-13, owner decision 2026-11-30 (RFC 8693) | `tickets.wrong-session`, `tickets.foreign-token-refused`, `tickets.other-actor-refused` | `any_session_redeems`, `accept_foreign_token`, `ignore_actor_in_requester` (planned) |
+| [CORE-10](HGK-Core.md#core-10-only-the-requester-redeems) | Core | MUST; SHOULD (sender-constrained tokens) | 1 | T6, SA-13, owner decision 2026-11-30 (RFC 8693) | `tickets.wrong-session`, `tickets.foreign-token-refused`, `tickets.other-actor-refused` | `any_session_redeems`, `accept_foreign_token`, `ignore_actor_in_requester` |
 | [CORE-11](HGK-Core.md#core-11-payload-or-state-changed-after-approval) | Core | MUST | 1 | T1 | `tickets.payload-mismatch`, `tickets.stored-state-changed` | `skip_payload_check`, `skip_state_check` |
 | [CORE-12](HGK-Core.md#core-12-the-gated-response) | Core | MUST | 1 | FR21, FR24 | `responses.gated-shape`, `responses.outcomes-shape` | `wrong_response_shape` |
 | [CORE-13](HGK-Core.md#core-13-links-from-configured-origins-only) | Core | MUST | 1 | T7, S7 | `responses.configured-origins` | `urls_from_request` |

@@ -18,9 +18,12 @@ export interface Send {
 export class Client {
   readonly base: string;
   readonly cookies = new Map<string, string>();
+  private readonly defaults: Record<string, string>;
 
-  constructor(base: string) {
+  /** `defaults` are headers sent with every request, for example a bearer token. */
+  constructor(base: string, defaults: Record<string, string> = {}) {
     this.base = base;
+    this.defaults = defaults;
   }
 
   async send(path: string, init: Send = {}): Promise<Reply> {
@@ -36,6 +39,7 @@ export class Client {
       headers: {
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
         ...(cookie ? { cookie } : {}),
+        ...this.defaults,
         ...init.headers,
       },
       ...(body !== undefined ? { body } : {}),
