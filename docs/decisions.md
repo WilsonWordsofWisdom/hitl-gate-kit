@@ -211,3 +211,16 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Why:** RFC 6648 advises against the `X-` prefix for new headers, and this header is meant to be shared across services. Accepting the old name keeps existing clients, such as agents built against the prototype, working.
 **Alternatives:** `X-HITL-Ticket` as the name (matches the prototype today, but against current IETF guidance).
 **Impact (K4):** the prototype changes `resume.retry_with_header` to `HITL-Ticket`, keeps accepting `X-HITL-Ticket`, and refuses conflicting headers. This replaces the K2 step 7 row in the 2026-11-29 schema entry's gap table.
+
+## 2026-11-29: The prototype's canonical JSON against RFC 8785 (K2 step 6)
+
+**Result:** the prototype's `canonicalJson` was run against the RFC 8785 reference test vectors (Anders Rundgren's `cyberphone/json-canonicalization`, Apache-2.0) and the number samples in RFC 8785 Appendix B ([systemsideHITL pull request #18](https://github.com/WilsonWordsofWisdom/systemsideHITL/pull/18)). 30 of 34 checks match: all six reference vectors (key order by UTF-16 code units, string escaping, number serialisation) and all 24 serialisable number samples. Four differ:
+
+| Difference | Risk | Decision (owner) |
+|---|---|---|
+| `NaN` and `Infinity` serialise as `null` instead of being refused | **For the kit: real.** `JSON.parse("1e999")` is `Infinity`, so an implementation that hashes the canonical form but hands the parsed value to its service would let `"amount": 1e999` pass as an approval of `"amount": null` (CORE-5). **In the prototype: no bypass**, because its body reader turns every non-string JSON value into a string first, so `1e999` reaches both the hash and the service as `"null"` and the action that runs is the one approved (corrected 2026-11-29) | **Fix:** refuse non-finite numbers in `canonicalJson`; the gate refuses the request, as CORE-5 already requires for input that can't be canonicalised |
+| Lone surrogates, in strings and member names, are escaped instead of refused | Low: no collision, but the hash differs from other RFC 8785 implementations | **Fix:** refuse them, matching RFC 8785 and I-JSON |
+
+**How:** the fix goes in its own prototype pull request with tests; the four tests marked `it.fails` in pull request #18 then fail until their markers are removed, so the fix can't land unnoticed.
+**Also noted for K4:** duplicate JSON member names are a parser-level gap, outside `canonicalJson`: `JSON.parse` keeps the last value, where CORE-5 requires refusing the request.
+**Also noted for K4 (owner decision):** the prototype's body reader (`readBody`) turns non-finite JSON numbers into the string `"null"` instead of refusing the request. It isn't a binding bypass, since the service receives the same value that was hashed, but CORE-5 expects such input to be refused.
