@@ -224,3 +224,18 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **How:** the fix goes in its own prototype pull request with tests; the four tests marked `it.fails` in pull request #18 then fail until their markers are removed, so the fix can't land unnoticed.
 **Also noted for K4:** duplicate JSON member names are a parser-level gap, outside `canonicalJson`: `JSON.parse` keeps the last value, where CORE-5 requires refusing the request.
 **Also noted for K4 (owner decision):** the prototype's body reader (`readBody`) turns non-finite JSON numbers into the string `"null"` instead of refusing the request. It isn't a binding bypass, since the service receives the same value that was hashed, but CORE-5 expects such input to be refused.
+
+## 2026-11-30: Conformance suite foundations (K3-a)
+
+**Decision:** the conformance suite starts in `conformance/` as a Node and TypeScript package with: the `hgk.config.yaml` format (schema `schemas/hgk-config.schema.json`), a loader that reports every problem with its field, the production guard, a `check-config` command, and 18 unit tests. CI gains a "Conformance suite" job (format, lint, typecheck, unit tests, sample config) and CodeQL now scans TypeScript as well as the workflows. Choices (open to owner review):
+
+- **Node 26** (the current LTS, "Lithium"), running TypeScript directly with type stripping: no build step, which keeps the Docker image simple later.
+- **TypeScript 6.0.3, not 7.x:** typescript-eslint 8.73 supports TypeScript below 6.1 only. Revisit when it supports 7.
+- **Dependencies**, each checked on npm (age, weekly downloads, maintainers, source repository) and pinned to a release at least a week old: runtime `yaml` 2.9.1, `ajv` 8.20.0, `ajv-formats` 3.0.1; development `typescript` 6.0.3, `@types/node` 26.6.6, `eslint` 10.15.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.73.0, `prettier` 3.10.1, `vitest` 5.1.1. `npm audit`: 0 vulnerabilities. Command-line parsing uses Node's built-in `parseArgs` instead of another package.
+- **Supply chain:** `conformance/.npmrc` turns off install scripts and saves exact versions; CI installs with `npm ci` from the committed lockfile; Dependabot proposes npm updates; `actions/setup-node` is pinned to the v7.1.0 commit.
+- **No credentials in the config:** accounts name environment variables (`*_env`), and the schema refuses any other field, so a config can be shared or committed safely. The suite reports which variables are unset, never their values.
+- **Production guard:** a target marked `environment: production` is refused unless `--allow-production` is passed on the command line. The override is deliberately not a config setting, so a copied config can't authorise itself.
+- **https only, except localhost:** passkeys need a secure origin.
+- **Markdown lint** now ignores `node_modules` at any depth.
+
+**Developer documentation, in three layers (owner decision, same day):** now, an "Adopting the suite" section in `conformance/README.md` (what a service needs, mapping its actions, a config reference); in K3-b, the test-mode hooks contract in `schemas/openapi.yaml`, with `broken-service` as its reference implementation; in K5, the full implementation guide. Until K3-b, the README tells adopters not to build the hooks yet.

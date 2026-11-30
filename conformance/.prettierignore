@@ -1,0 +1,4 @@
+node_modules
+package-lock.json
+# Markdown is checked by markdownlint at the repository root, not Prettier.
+*.md

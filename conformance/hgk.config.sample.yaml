@@ -1,0 +1,48 @@
+# Sample HGK conformance config (implementation plan K3 step 1).
+# Copy it to hgk.config.yaml, fill in your service's details, then check it:
+#   node src/cli.ts check-config --config hgk.config.yaml
+# The schema is ../schemas/hgk-config.schema.json.
+#
+# Run the suite against a TEST environment only. Credentials never go in this
+# file: each account names the environment variables that hold them.
+version: 1
+
+target:
+  base_url: http://localhost:8080 # origin only; https unless localhost
+  environment: test # test | staging | production (production is refused without --allow-production)
+
+sign_in:
+  path: /login
+  username_field: email
+  password_field: password
+
+accounts: # two test accounts, to check one can't act on or approve the other's tickets
+  primary: { username_env: HGK_PRIMARY_USERNAME, password_env: HGK_PRIMARY_PASSWORD }
+  secondary: { username_env: HGK_SECONDARY_USERNAME, password_env: HGK_SECONDARY_PASSWORD }
+
+approver:
+  driver: webauthn-virtual # webauthn-virtual | manual
+
+gate: # deployment choices the specification allows
+  status: 403 # 403 | 401 | 202
+  observe_mode: false # does the service support observe mode (CORE-16)?
+  external_policy_engine: false # does an external policy engine take part (POL-2)?
+  audit_store: chained # chained | append_only (AUD-4)
+  rate_limits:
+    ticket_creation_per_minute: 10
+    approval_attempts_per_minute: 10
+
+hooks: # test-mode hooks, off in production
+  enrolment_code: /hgk-test/enrolment-code
+  policy_export: /hgk-test/policy
+  audit_export: /hgk-test/audit
+  notification_log: /hgk-test/notifications
+  ticket_lifetime_seconds: 30
+
+gated_actions: # your own actions, mapped onto the same tests
+  - name: pay_invoice
+    method: POST
+    path: /api/invoices/{resource_id}/pay
+    resource_id: INV-2041
+    body: { amount: "1250.00", currency: GBP }
+    critical: true

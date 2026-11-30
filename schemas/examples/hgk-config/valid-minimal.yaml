@@ -1,0 +1,25 @@
+version: 1
+target:
+  base_url: http://localhost:8080
+  environment: test
+sign_in:
+  path: /login
+  username_field: email
+  password_field: password
+accounts:
+  primary: { username_env: HGK_PRIMARY_USERNAME, password_env: HGK_PRIMARY_PASSWORD }
+  secondary: { username_env: HGK_SECONDARY_USERNAME, password_env: HGK_SECONDARY_PASSWORD }
+approver:
+  driver: webauthn-virtual
+gate: {}
+hooks:
+  enrolment_code: /hgk-test/enrolment-code
+  policy_export: /hgk-test/policy
+  audit_export: /hgk-test/audit
+  notification_log: /hgk-test/notifications
+gated_actions:
+  - name: pay_invoice
+    method: POST
+    path: /api/invoices/{resource_id}/pay
+    resource_id: INV-2041
+    critical: true

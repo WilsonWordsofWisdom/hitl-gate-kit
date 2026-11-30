@@ -339,7 +339,7 @@ flowchart LR
 hitl-gate-kit/
   spec/                 HGK-Core, -Approver, -Policy, -Actor, -Audit, -Rollout
   schemas/              JSON Schemas + OpenAPI
-  conformance/          suite source, Dockerfile, mock IdP, sample hgk.config.yaml
+  conformance/          suite source (TypeScript on Node 26), Dockerfile, mock IdP, sample hgk.config.yaml
   examples/
     broken-service/     deliberately faulty target (suite self-test)
     express-minimal/    smallest correct integration (v0.2)
