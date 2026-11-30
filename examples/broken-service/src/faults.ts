@@ -67,7 +67,7 @@ export const FAULTS = {
 export type Fault = keyof typeof FAULTS;
 
 // Switches whose fault is built. The others arrive with the rest of broken-service
-// (K3-b2: approver; K3-b3: actor, observe mode, policy engine, bearer tokens).
+// (K3-b3: actor evidence, observe mode, policy engine, bearer tokens).
 const IMPLEMENTED = new Set<Fault>([
   "bypass_route",
   "allow_unlisted",
@@ -94,6 +94,26 @@ const IMPLEMENTED = new Set<Fault>([
   "plain_ip_hash",
   "break_audit_chain",
   "ignore_audit_failure",
+  // K3-b2: the approver
+  "rejected_can_approve",
+  "no_attempt_limit",
+  "challenge_not_bound",
+  "any_account_approval",
+  "skip_user_verification",
+  "allow_assertion_replay",
+  "summary_from_url",
+  "password_enrols_credential",
+  "same_session_with_agent_evidence",
+  "device_mode_accepts_platform",
+  "no_pending_cap",
+  "credential_change_not_gated",
+  "no_credential_notice",
+  "no_cooling_off",
+  "drop_page_headers",
+  "no_csrf",
+  "unusual_characters_allowed",
+  "accept_disallowed_profile",
+  "skip_audit_on_decline",
 ]);
 
 export type Faults = ReadonlySet<Fault>;

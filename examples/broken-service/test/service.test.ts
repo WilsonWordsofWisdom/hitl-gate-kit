@@ -43,7 +43,7 @@ describe("start-up", () => {
     expect(() => parseFaults("allow_reuse,no_such_fault")).toThrow(
       /Unknown fault switch: no_such_fault/,
     );
-    expect(() => parseFaults("no_csrf")).toThrow(/not built yet: no_csrf/);
+    expect(() => parseFaults("observe_no_end")).toThrow(/not built yet: observe_no_end/);
   });
 
   it("its policy passes POL-1 and the policy schema", () => {

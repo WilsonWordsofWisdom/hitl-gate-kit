@@ -31,6 +31,9 @@ const { server } = createService({
   ...(env.HGK_RATE_TICKETS_PER_MINUTE
     ? { ticketsPerMinute: Number(env.HGK_RATE_TICKETS_PER_MINUTE) }
     : {}),
+  ...(env.HGK_RATE_APPROVALS_PER_MINUTE
+    ? { approvalsPerMinute: Number(env.HGK_RATE_APPROVALS_PER_MINUTE) }
+    : {}),
 });
 
 if (faults.size > 0) {

@@ -261,3 +261,17 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **Deferred to K3-b3:** bearer tokens and the `accept_foreign_token` switch (CORE-10's token part), which need a token endpoint.
 - **Schema fixes found by Ajv's strict mode:** seven subschemas that used `properties` without `"type": "object"` (policy and ticket-status schemas) now declare it.
 - **`continue_url` may be `http` on localhost** in a test environment (schema and HGK-Core 5.1), as the config already allowed; elsewhere it must be `https`.
+
+## 2026-11-30: broken-service, part 2: the approver (K3-b2)
+
+**Delivered:** the reference approval page, passkey approval and enrolment with `@simplewebauthn/server` 14.1.0 (MIT; checked on npm; already used by the prototype), and gated credential management: APR-1 to APR-11, CORE-8, CORE-19, AUD-1. 19 more fault switches are built (44 of 53). 20 new tests check the approver end to end with a software authenticator (real registrations and signed assertions), and 19 more each turn on one new switch; 97 tests in all.
+
+**Choices (open to owner review):**
+
+- **Cooling-off applies to credentials added after the first** (through `approver_credential_add`). The first, enrolled with out-of-band proof (APR-5), can approve at once; otherwise a new account couldn't approve anything for a day. HGK-Approver APR-9 item 4 now says so.
+- **Adding a passkey:** the registration is verified before the gate decides, and its challenge is used up only when the passkey is stored, so the retry with the approved ticket can verify the same registration again while consuming the ticket and storing the passkey stay one step.
+- **Disguised characters** (APR-10, owner decision 2026-11-28): bidirectional-control characters, or Latin mixed with Cyrillic or Greek in one value. Whole words written entirely in look-alike letters aren't detected, as decided for the prototype (no confusables dependency).
+- **Agent evidence** is a ticket created by a `declared_agent` or `suspected_agent`; in `session` mode its requesting session can't approve, and in `device` mode only a `cross-platform` assertion can.
+- **APR-11 is testable:** a `write_off_invoice` action allows only the `oidc` profile, which broken-service doesn't offer, so a passkey approval must be refused.
+- **No approval-only session:** the account holder approves from any signed-in session, so APR-10's `__Host-` cookie rule doesn't arise here.
+- **The page's script hasn't run in a browser yet:** tests call the approval endpoints the way the script does. The `webauthn-virtual` driver (K3-c) will drive the real page in Playwright.
