@@ -79,8 +79,9 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "unknown": { "const": "gate" } } },
+          "if": { "type": "object", "properties": { "unknown": { "const": "gate" } } },
           "then": {
+            "type": "object",
             "properties": {
               "human": { "enum": ["gate", "deny"] },
               "declared_agent": { "enum": ["gate", "deny"] },
@@ -89,8 +90,9 @@
           }
         },
         {
-          "if": { "properties": { "unknown": { "const": "deny" } } },
+          "if": { "type": "object", "properties": { "unknown": { "const": "deny" } } },
           "then": {
+            "type": "object",
             "properties": {
               "human": { "const": "deny" },
               "declared_agent": { "const": "deny" },
@@ -105,6 +107,7 @@
       "allOf": [
         { "$ref": "#/$defs/actionRow" },
         {
+          "type": "object",
           "properties": {
             "human": { "enum": ["gate", "deny"] },
             "declared_agent": { "enum": ["gate", "deny"] },

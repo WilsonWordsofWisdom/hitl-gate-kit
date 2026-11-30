@@ -241,3 +241,23 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 **Developer documentation, in three layers (owner decision, same day):** now, an "Adopting the suite" section in `conformance/README.md` (what a service needs, mapping its actions, a config reference); in K3-b, the test-mode hooks contract in `schemas/openapi.yaml`, with `broken-service` as its reference implementation; in K5, the full implementation guide. Until K3-b, the README tells adopters not to build the hooks yet.
 
 **Credential check (same day):** CodeQL flagged `check-config` for logging "sensitive data" (`js/clear-text-logging`) because it prints unset environment variable names read from `password_env`. A test (`conformance/test/no-secrets.test.ts`) now runs the real command with known secret values in nine scenarios and searches all its output. It confirmed the alert is a false positive: only variable names are printed, never values. It also found a real leak CodeQL missed: a user name and password in `target.base_url` (`https://user:password@host`) were accepted and printed. They are now refused by the schema and by the loader, with a test.
+
+## 2026-11-30: broken-service, part 1, and the test-mode hooks contract (K3-b1)
+
+**Decision (owner, 2026-11-30):** `examples/broken-service` is built in three pull requests (K3-b1 core; K3-b2 approver; K3-b3 actor, observe mode, policy engine); WebAuthn verification will use `@simplewebauthn/server`; the two TypeScript packages share an npm workspace at the repository root; and every test-mode hook needs an `HGK-Test-Key` header in addition to test mode.
+
+**K3-b1 delivers:** sign-in, the gate (CORE-1 to CORE-15, CORE-17, CORE-18), the policy and POL-1, audit (AUD-1 to AUD-5), and the test-mode hooks, with 25 of the 53 fault switches. 29 tests check the service with every switch off; 25 more turn on each built switch alone and show it breaks its requirement; a coverage test fails if a built switch has no test.
+
+**The hooks contract** is in `schemas/openapi.yaml` (tag "Test-mode hooks"): enrolment code, policy export, audit export, notification log, and failure injection (decision errors, audit write failures, the policy-engine stub). Hooks exist only in test mode; the service refuses to start in test mode when marked as production; a missing or wrong key gives the same `404` as test mode being off; hooks never change tickets or sign anyone in. The config gains `hooks.test_key_env` (required) and `hooks.inject` (optional).
+
+**Choices made while building it (open to owner review):**
+
+- **Workspace:** the root `package.json` holds the shared development tools; `.npmrc`, `.nvmrc`, ESLint and Prettier configuration moved to the root; one lockfile. The "Conformance suite" CI job now runs from the root and covers both packages (its name is kept, so required-check settings don't change).
+- **A switch that isn't built yet stops start-up**, rather than silently doing nothing.
+- **In-memory and single-process:** redemption checks, consumes and runs in one synchronous step, which is what makes it atomic. The `execute_outside_consume` fault pauses 25 ms between the checks and the action, as a database round trip would, so concurrent retries can all get through.
+- **Paying records each payment** instead of refusing a second one, so a double payment is visible; single use is the ticket's job (CORE-9).
+- **An unlisted action (`archive_invoice`) has a real effect**, so `allow_unlisted` is observable.
+- **Actor class:** `unknown` by default; an `X-Agent` header declares an agent; any claimed class is ignored unless `trust_client_class` is on (ACT-1). Precedence and escalation arrive in K3-b3.
+- **Deferred to K3-b3:** bearer tokens and the `accept_foreign_token` switch (CORE-10's token part), which need a token endpoint.
+- **Schema fixes found by Ajv's strict mode:** seven subschemas that used `properties` without `"type": "object"` (policy and ticket-status schemas) now declare it.
+- **`continue_url` may be `http` on localhost** in a test environment (schema and HGK-Core 5.1), as the config already allowed; elsewhere it must be `https`.

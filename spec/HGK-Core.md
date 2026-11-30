@@ -276,7 +276,7 @@ Tickets of other requesters are not affected; floods spread across many sessions
 | `status` | `"requires_human_approval"` | Fixed value |
 | `action` | string | The action's name in the policy |
 | `ticket_id` | string | The ticket ID (CORE-6) |
-| `continue_url` | string (absolute `https` URL) | The approval page for this ticket, on a configured origin (CORE-13) |
+| `continue_url` | string (absolute `https` URL; `http` only on localhost in a test environment) | The approval page for this ticket, on a configured origin (CORE-13) |
 | `message_for_user` | string | Text for the person, under the rules of CORE-14 |
 | `resume.poll` | string (absolute URL, or a path on the service's origin) | The ticket status endpoint (section 5.3) |
 | `resume.retry_with_header` | `"HITL-Ticket"` | The header to retry with (section 5.3) |

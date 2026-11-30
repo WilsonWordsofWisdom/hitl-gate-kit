@@ -37,10 +37,12 @@ export interface HgkConfig {
     rate_limits?: { ticket_creation_per_minute?: number; approval_attempts_per_minute?: number };
   };
   hooks: {
+    test_key_env: string;
     enrolment_code: string;
     policy_export: string;
     audit_export: string;
     notification_log: string;
+    inject?: string;
     ticket_lifetime_seconds?: number;
   };
   gated_actions: GatedAction[];
@@ -135,9 +137,12 @@ export function loadConfig(file: string): HgkConfig {
 
 /** Names of the environment variables the config needs that aren't set; never their values. */
 export function missingEnv(config: HgkConfig, env: NodeJS.ProcessEnv = process.env): string[] {
-  const names = [config.accounts.primary, config.accounts.secondary].flatMap((a) => [
-    a.username_env,
-    a.password_env,
-  ]);
+  const names = [
+    ...[config.accounts.primary, config.accounts.secondary].flatMap((a) => [
+      a.username_env,
+      a.password_env,
+    ]),
+    config.hooks.test_key_env,
+  ];
   return names.filter((n) => !env[n]);
 }

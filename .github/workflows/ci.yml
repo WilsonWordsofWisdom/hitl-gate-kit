@@ -46,20 +46,18 @@ jobs:
         run: scripts/check-schemas.sh
 
   conformance:
+    # Both TypeScript packages (npm workspaces): the conformance suite and broken-service.
     name: Conformance suite
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: conformance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: conformance/.nvmrc
-      - name: Install (lockfile only; install scripts off in conformance/.npmrc)
+          node-version-file: .nvmrc
+      - name: Install (lockfile only; install scripts off in .npmrc)
         run: npm ci
       - name: Format
         run: npm run format:check
@@ -75,6 +73,8 @@ jobs:
           HGK_PRIMARY_PASSWORD: placeholder
           HGK_SECONDARY_USERNAME: placeholder
           HGK_SECONDARY_PASSWORD: placeholder
+          HGK_TEST_KEY: placeholder
+        working-directory: conformance
         run: node src/cli.ts check-config --config hgk.config.sample.yaml
 
   secret-scan:

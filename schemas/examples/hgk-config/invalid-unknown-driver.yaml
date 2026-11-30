@@ -13,6 +13,7 @@ approver:
   driver: sms-code
 gate: {}
 hooks:
+  test_key_env: HGK_TEST_KEY
   enrolment_code: /hgk-test/enrolment-code
   policy_export: /hgk-test/policy
   audit_export: /hgk-test/audit

@@ -13,9 +13,6 @@
   },
   "scripts": {
     "check-config": "node src/cli.ts check-config",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -23,14 +20,5 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "yaml": "2.9.1"
-  },
-  "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@types/node": "26.6.6",
-    "eslint": "10.15.0",
-    "prettier": "3.10.1",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0",
-    "vitest": "5.1.1"
   }
 }

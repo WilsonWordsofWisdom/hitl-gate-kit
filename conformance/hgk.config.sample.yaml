@@ -32,11 +32,13 @@ gate: # deployment choices the specification allows
     ticket_creation_per_minute: 10
     approval_attempts_per_minute: 10
 
-hooks: # test-mode hooks, off in production
+hooks: # test-mode hooks (contract: ../schemas/openapi.yaml, tag "Test-mode hooks"), off in production
+  test_key_env: HGK_TEST_KEY # the key sent in the HGK-Test-Key header
   enrolment_code: /hgk-test/enrolment-code
   policy_export: /hgk-test/policy
   audit_export: /hgk-test/audit
   notification_log: /hgk-test/notifications
+  inject: /hgk-test/inject # optional: failure injection for CORE-3, AUD-5, POL-2
   ticket_lifetime_seconds: 30
 
 gated_actions: # your own actions, mapped onto the same tests

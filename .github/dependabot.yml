@@ -1,5 +1,5 @@
 # Keeps the SHA-pinned GitHub Actions, the hashed CI tool requirements and the
-# conformance suite's npm dependencies up to date. Each update arrives as a pull request for the maintainer to review;
+# npm workspace's dependencies up to date. Each update arrives as a pull request for the maintainer to review;
 # nothing merges automatically.
 version: 2
 updates:
@@ -14,7 +14,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
   - package-ecosystem: npm
-    directory: /conformance
+    directory: / # the npm workspace: conformance and examples/broken-service
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
