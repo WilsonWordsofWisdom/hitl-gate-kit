@@ -17,7 +17,7 @@ export function assertNoDuplicateKeys(text: string): void {
       const top = stack.at(-1);
       if (expectKey && top) {
         const key = JSON.parse(text.slice(i, j + 1)) as string;
-        if (top.has(key)) throw new InvalidJson(`duplicate member name "${key}"`);
+        if (top.has(key)) throw new InvalidJson("duplicate member name");
         top.add(key);
       }
       expectKey = false;

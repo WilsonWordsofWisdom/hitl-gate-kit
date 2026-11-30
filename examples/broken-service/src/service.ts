@@ -5,7 +5,7 @@
 // K3-b1 scope: sign-in, the gate (CORE-1 to CORE-15, CORE-17, CORE-18), the policy
 // (POL-1), audit (AUD-1 to AUD-5) and the test-mode hooks. The approval page and
 // passkeys arrive in K3-b2; actor evidence, observe mode and the policy engine in K3-b3.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { AuditLog, AuditWriteFailed, type AuditInput } from "./audit.ts";
 import type { Faults } from "./faults.ts";
@@ -111,8 +111,12 @@ class HttpError extends Error {
   }
 }
 
+// Constant-time comparison of the test-mode key (not a password).
 const digest = (s: string) => createHash("sha256").update(s).digest();
-const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+const sameKey = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
+// Passwords are kept only as scrypt hashes with a per-user salt.
+const hashPassword = (password: string, salt: Buffer) => scryptSync(password, salt, 32);
 
 export function createService(o: ServiceOptions) {
   if (o.testMode && o.environment === "production") {
@@ -135,7 +139,15 @@ export function createService(o: ServiceOptions) {
   const inject = { decision_error: false, policy_engine: null as string | null };
   let weakCounter = 0;
 
-  const [primary, secondary] = o.users.map((u, i) => ({ ...u, id: `user-${i + 1}` }));
+  const [primary, secondary] = o.users.map((u, i) => {
+    const salt = randomBytes(16);
+    return {
+      username: u.username,
+      salt,
+      passwordHash: hashPassword(u.password, salt),
+      id: `user-${i + 1}`,
+    };
+  });
   if (!primary || !secondary) throw new Error("Two test accounts are needed");
   const users = [primary, secondary];
   const invoices = new Map<string, Invoice>(
@@ -365,7 +377,7 @@ export function createService(o: ServiceOptions) {
         let parsed: unknown;
         try {
           parsed = parseJsonBody(text, faults.has("accept_duplicate_keys"));
-        } catch (err) {
+        } catch {
           writeAudit({
             ...base,
             event: "decision",
@@ -373,7 +385,7 @@ export function createService(o: ServiceOptions) {
             outcome: "blocked",
             reason: "non_canonical",
           });
-          throw new HttpError(400, { error: "invalid_request", message: (err as Error).message });
+          throw new HttpError(400, { error: "invalid_request", message: NON_CANONICAL });
         }
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
           throw new HttpError(400, {
@@ -426,7 +438,7 @@ export function createService(o: ServiceOptions) {
         outcome: "blocked",
         reason: "non_canonical",
       });
-      throw new HttpError(400, { error: "invalid_request", message: err.message });
+      throw new HttpError(400, { error: "invalid_request", message: NON_CANONICAL });
     }
     if (ticketId)
       return redeem(ticketId, session, route, resourceId, inv, body, hash, stateHash, base);
@@ -600,7 +612,7 @@ export function createService(o: ServiceOptions) {
   // Test mode off, or a missing or wrong key: the same 404 as an unknown path.
   function authoriseHook(req: IncomingMessage) {
     const key = header(req, "hgk-test-key");
-    if (!o.testMode || !o.testKey || !key || !sameSecret(key, o.testKey)) {
+    if (!o.testMode || !o.testKey || !key || !sameKey(key, o.testKey)) {
       throw new HttpError(404, { error: "not_found" });
     }
   }
@@ -657,10 +669,11 @@ export function createService(o: ServiceOptions) {
       ? (parseJsonBody(text || "{}") as Record<string, string>)
       : Object.fromEntries(new URLSearchParams(text));
     const user = users.find((u) => u.username === form.email);
-    // Compare a password even for an unknown user, so timing doesn't reveal accounts.
-    const ok =
-      sameSecret(form.password ?? "", user?.password ?? randomBytes(16).toString("hex")) && !!user;
-    if (!ok || !user) throw new HttpError(401, { error: "invalid_credentials" });
+    // Hash and compare even for an unknown user, so timing doesn't reveal accounts.
+    const salt = user?.salt ?? randomBytes(16);
+    const expected = user?.passwordHash ?? randomBytes(32);
+    const matches = timingSafeEqual(hashPassword(form.password ?? "", salt), expected);
+    if (!matches || !user) throw new HttpError(401, { error: "invalid_credentials" });
     const session: Session = {
       token: randomBytes(32).toString("base64url"),
       id: `sess-${randomBytes(9).toString("base64url")}`,
@@ -739,6 +752,11 @@ export function createService(o: ServiceOptions) {
   };
 }
 
+// Fixed wording: error responses never echo the request (CORE-14, and no reflected input).
+const NON_CANONICAL =
+  "The request can't be approved as sent: it isn't valid JSON, or it has a duplicate member name, " +
+  "a number that isn't finite, or an unpaired surrogate (RFC 8785).";
+
 const INVALID_MESSAGES: Record<string, string> = {
   not_found:
     "This approval request wasn't found. Nothing was changed. A new request can be made from the start.",
@@ -782,6 +800,7 @@ function send(
   res.writeHead(status, {
     ...(body ? { "Content-Type": "application/json" } : {}),
     "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
     ...headers,
   });
   res.end(body ? JSON.stringify(body) : undefined);

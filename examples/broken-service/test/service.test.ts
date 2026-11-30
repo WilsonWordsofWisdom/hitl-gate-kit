@@ -64,6 +64,14 @@ describe("sign-in", () => {
     await expect(s.login()).resolves.toMatch(/^bs_session=/);
   });
 
+  it("keeps passwords only as salted scrypt hashes", async () => {
+    const s = await start();
+    const stored = JSON.stringify(s.internals.users);
+    expect(stored).not.toContain(PRIMARY.password);
+    expect(s.internals.users[0]).not.toHaveProperty("password");
+    expect(s.internals.users[0]?.passwordHash).toHaveLength(32);
+  });
+
   it("a request without a session is refused", async () => {
     const s = await start();
     expect((await s.call("/api/invoices/INV-1001")).status).toBe(401);
@@ -307,6 +315,19 @@ describe("refused input (CORE-5)", () => {
       },
     });
     expect(both.status).toBe(400);
+  });
+});
+
+describe("error responses", () => {
+  it("never echo the request, and are sent with nosniff", async () => {
+    const s = await start();
+    const r = await s.call("/api/invoices/INV-1001/pay", {
+      cookie: await s.login(),
+      body: '{"<script>x</script>":1,"<script>x</script>":2}',
+    });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.json)).not.toContain("script");
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
 
