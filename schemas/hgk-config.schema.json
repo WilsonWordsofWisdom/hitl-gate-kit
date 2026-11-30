@@ -13,10 +13,10 @@
       "required": ["base_url", "environment"],
       "properties": {
         "base_url": {
-          "description": "The service's origin only (scheme, host, optional port), no path. https, or http for localhost.",
+          "description": "The service's origin only (scheme, host, optional port): no path, and no user name or password. https, or http for localhost.",
           "type": "string",
           "format": "uri",
-          "pattern": "^https?://[^/?#]+$"
+          "pattern": "^https?://[^/?#@]+$"
         },
         "environment": {
           "description": "The suite refuses production unless run with --allow-production (K3 step 4).",

@@ -93,6 +93,9 @@ export function parseConfig(text: string, file = "hgk.config.yaml"): HgkConfig {
           : "";
         return `${path}: unknown field "${extra}"${hint}`;
       }
+      if (e.keyword === "pattern" && e.instancePath === "/target/base_url") {
+        return `${path}: must be an origin only (scheme, host, optional port), with no path and no user name or password`;
+      }
       if (e.keyword === "enum") {
         const allowed = (e.params as { allowedValues: unknown[] }).allowedValues;
         return `${path}: must be one of ${allowed.map((v) => JSON.stringify(v)).join(", ")}`;
@@ -103,6 +106,10 @@ export function parseConfig(text: string, file = "hgk.config.yaml"): HgkConfig {
   }
 
   const url = new URL(data.target.base_url);
+  // Also enforced by the schema; checked again because this value is printed.
+  if (url.username || url.password) {
+    throw new ConfigError(file, ["target.base_url: must not contain a user name or password"]);
+  }
   if (
     url.protocol === "http:" &&
     !LOCAL_HOSTS.has(url.hostname) &&

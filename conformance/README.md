@@ -58,7 +58,7 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | Field | Required | Meaning |
 |---|---|---|
 | `version` | Yes | Always `1` |
-| `target.base_url` | Yes | Your test environment's origin: scheme, host and port, no path |
+| `target.base_url` | Yes | Your test environment's origin: scheme, host and port. No path, and no user name or password |
 | `target.environment` | Yes | `test`, `staging` or `production`. Production is refused without `--allow-production` |
 | `sign_in.path` | Yes | Where the sign-in form posts |
 | `sign_in.username_field`, `sign_in.password_field` | Yes | The form's field names |
