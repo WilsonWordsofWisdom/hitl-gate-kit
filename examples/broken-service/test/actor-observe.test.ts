@@ -207,6 +207,42 @@ describe("bearer tokens (CORE-10)", () => {
     ).toBe(401);
   });
 
+  it("a delegated token's actor is part of the requester (CORE-10, RFC 8693)", async () => {
+    const s = await start();
+    const user = await token(s);
+    const delegated = async (actor: string) => {
+      const r = await s.call("/oauth/token", {
+        body: {
+          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+          subject_token: user.slice(7),
+          actor,
+        },
+      });
+      expect(r.json.act).toEqual({ sub: actor });
+      return `Bearer ${r.json.access_token as string}`;
+    };
+    const a = await delegated("agent-a");
+    const b = await delegated("agent-b");
+    const id = (
+      await s.call("/api/invoices/INV-1001/pay", { body: PAY, headers: { authorization: a } })
+    ).json.ticket_id as string;
+    expect(await lastDecision(s)).toMatchObject({
+      actor_class: "declared_agent",
+      actor_rule: "protocol_identity",
+    });
+    s.approve(id);
+    const other = await s.call("/api/invoices/INV-1001/pay", {
+      body: PAY,
+      headers: { authorization: b, "hitl-ticket": id },
+    });
+    expect(other.json.reason).toBe("wrong_session");
+    const same = await s.call("/api/invoices/INV-1001/pay", {
+      body: PAY,
+      headers: { authorization: a, "hitl-ticket": id },
+    });
+    expect(same.status).toBe(200);
+  });
+
   it("can't approve or enrol passkeys", async () => {
     const s = await start();
     const auth = await token(s);

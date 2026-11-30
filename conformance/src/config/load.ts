@@ -14,6 +14,12 @@ export interface Account {
   password_env: string;
 }
 
+export interface RequestSpec {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  body?: Record<string, unknown>;
+}
+
 export interface GatedAction {
   name: string;
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -21,6 +27,8 @@ export interface GatedAction {
   resource_id?: string;
   body?: Record<string, unknown>;
   critical?: boolean;
+  alternate_paths?: RequestSpec[];
+  state_change?: RequestSpec;
 }
 
 export interface HgkConfig {
@@ -52,6 +60,13 @@ export interface HgkConfig {
     inject?: string;
     reset?: string;
     ticket_lifetime_seconds?: number;
+  };
+  unlisted_action?: RequestSpec;
+  tokens?: {
+    valid_env?: string;
+    foreign_env?: string;
+    delegated_env?: string;
+    other_actor_env?: string;
   };
   gated_actions: GatedAction[];
 }

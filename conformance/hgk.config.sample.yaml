@@ -42,6 +42,16 @@ hooks: # test-mode hooks (contract: ../schemas/openapi.yaml, tag "Test-mode hook
   reset: /hgk-test/reset # optional, recommended: resets the test accounts so the suite can run again
   ticket_lifetime_seconds: 30
 
+unlisted_action: # optional: a state-changing route your policy doesn't list (CORE-2)
+  method: POST
+  path: /api/invoices/INV-2042/archive
+
+tokens: # optional: bearer tokens for API and MCP clients, each in an environment variable (CORE-10)
+  valid_env: HGK_TOKEN_VALID # issued for this service
+  foreign_env: HGK_TOKEN_FOREIGN # issued for another service: must be refused
+  delegated_env: HGK_TOKEN_DELEGATED # RFC 8693 delegated token, one actor
+  other_actor_env: HGK_TOKEN_OTHER_ACTOR # same client and user, another actor
+
 gated_actions: # your own actions, mapped onto the same tests
   - name: pay_invoice
     method: POST
@@ -49,3 +59,9 @@ gated_actions: # your own actions, mapped onto the same tests
     resource_id: INV-2041
     body: { amount: "1250.00", currency: GBP }
     critical: true
+    alternate_paths: # optional: other routes that do the same thing, which must be gated too (CORE-1)
+      - { method: POST, path: "/api/v2/invoices/{resource_id}/pay" }
+    state_change: # optional: an allowed request changing the resource; {marker} is replaced (CORE-11, CORE-14)
+      method: POST
+      path: /api/invoices/{resource_id}/edit
+      body: { payee: "{marker}" }

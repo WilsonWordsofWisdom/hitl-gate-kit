@@ -16,6 +16,7 @@ export const FAULTS = {
   rejected_can_approve: "CORE-8: a rejected ticket can still be approved",
   allow_reuse: "CORE-9: a redeemed ticket isn't consumed",
   any_session_redeems: "CORE-10: any session of the user can redeem",
+  ignore_actor_in_requester: "CORE-10: a delegated token's actor isn't part of the requester",
   accept_foreign_token: "CORE-10: bearer tokens for another audience are accepted",
   skip_payload_check: "CORE-11: a changed payload isn't detected",
   skip_state_check: "CORE-11: a changed stored state isn't detected",

@@ -93,6 +93,21 @@
         "ticket_lifetime_seconds": { "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.", "type": "integer", "minimum": 1, "maximum": 600 }
       }
     },
+    "unlisted_action": {
+      "description": "A state-changing route the policy doesn't list, which must be denied (CORE-2).",
+      "$ref": "#/$defs/request"
+    },
+    "tokens": {
+      "description": "Bearer tokens for API and MCP clients, each named by an environment variable (CORE-10). Tokens act for the primary account.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "valid_env": { "$ref": "#/$defs/envName", "description": "A token issued for this service." },
+        "foreign_env": { "$ref": "#/$defs/envName", "description": "A token issued for another service (another audience), which must be refused." },
+        "delegated_env": { "$ref": "#/$defs/envName", "description": "An RFC 8693 delegated token whose act claim names one actor." },
+        "other_actor_env": { "$ref": "#/$defs/envName", "description": "A delegated token for the same client and user, with a different actor." }
+      }
+    },
     "gated_actions": {
       "description": "The service's own actions, mapped onto the same tests. At least one; one marked critical is needed for the critical-action tests.",
       "type": "array",
@@ -125,7 +140,26 @@
         },
         "resource_id": { "type": "string" },
         "body": { "type": "object", "description": "JSON body to send." },
-        "critical": { "type": "boolean", "default": false }
+        "critical": { "type": "boolean", "default": false },
+        "alternate_paths": {
+          "description": "Other routes that perform the same action (another method, API version or client), which must be gated too (CORE-1).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/request" }
+        },
+        "state_change": {
+          "description": "An allowed request that changes the resource's stored state (CORE-11). A {marker} anywhere in its body is replaced with text the suite then looks for in agent-facing messages (CORE-14).",
+          "$ref": "#/$defs/request"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "path"],
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "$ref": "#/$defs/path", "description": "{resource_id} is replaced with the action's resource_id." },
+        "body": { "type": "object" }
       }
     }
   }
