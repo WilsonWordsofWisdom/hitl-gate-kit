@@ -111,7 +111,16 @@ A gate that uses an AuthZEN Access Evaluation API maps its decision request like
 
 AuthZEN's `decision` is true or false. The gate reads `false` as `deny`, and `true` as `allow` unless the response `context` carries `"hgk_decision": "gate"`, which it reads as `gate`. The result is then combined with the local decision under POL-2.
 
-## 4. References
+## 4. Agent tokens scoped with authorization details (informative)
+
+An agent's access token may carry `authorization_details` (RFC 9396) narrowing what it may do, for example payments to one payee up to an amount. A service MAY use them as one more input to the decision, under the same rule as an external policy engine (POL-2): they can only make a decision stricter.
+
+- An action outside the token's `authorization_details` SHOULD be denied.
+- An action inside them is still decided by the policy: a `gate` decision still needs the person's approval. Authorization details describe what the agent may *ask for*, never what the person has approved (HGK-Approver APR-12).
+- They are read only from a validated token (HGK-Core CORE-10; HGK-Actor ACT-4 for delegated tokens).
+
+## 5. References
 
 - OpenID AuthZEN Authorization API 1.0.
+- RFC 9396: OAuth 2.0 Rich Authorization Requests.
 - YAML 1.2; JSON Schema 2020-12.

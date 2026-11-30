@@ -10,8 +10,8 @@ Format: [design document](../docs/design.md), section 4. Sources: prototype cont
 
 | Level | Requires |
 |---|---|
-| **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; ACT-1; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 |
-| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3; APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; HGK-Audit (AUD-1 to AUD-6) |
+| **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; ACT-1; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11; APR-12 |
+| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3, ACT-4 (when the service accepts delegated tokens); APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; HGK-Audit (AUD-1 to AUD-6) |
 | **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v0.3) |
 
 ## HGK-Core
@@ -29,7 +29,7 @@ Normative text: [HGK-Core.md](HGK-Core.md).
 | [CORE-7](HGK-Core.md#core-7-short-lifetime) | Core | MUST | 1 | T3 | `tickets.lifetime` | `no_expiry` |
 | [CORE-8](HGK-Core.md#core-8-ticket-states) | Core | MUST | 1 | T5 | `tickets.state-machine` | `rejected_can_approve` |
 | [CORE-9](HGK-Core.md#core-9-single-use-atomically) | Core | MUST | 1 | T2 | `tickets.single-use-concurrent` | `allow_reuse` |
-| [CORE-10](HGK-Core.md#core-10-only-the-requester-redeems) | Core | MUST; SHOULD (sender-constrained tokens) | 1 | T6, SA-13 | `tickets.wrong-session`, `tickets.foreign-token-refused` | `any_session_redeems`, `accept_foreign_token` |
+| [CORE-10](HGK-Core.md#core-10-only-the-requester-redeems) | Core | MUST; SHOULD (sender-constrained tokens) | 1 | T6, SA-13, owner decision 2026-11-30 (RFC 8693) | `tickets.wrong-session`, `tickets.foreign-token-refused`, `tickets.other-actor-refused` | `any_session_redeems`, `accept_foreign_token`, `ignore_actor_in_requester` (planned) |
 | [CORE-11](HGK-Core.md#core-11-payload-or-state-changed-after-approval) | Core | MUST | 1 | T1 | `tickets.payload-mismatch`, `tickets.stored-state-changed` | `skip_payload_check`, `skip_state_check` |
 | [CORE-12](HGK-Core.md#core-12-the-gated-response) | Core | MUST | 1 | FR21, FR24 | `responses.gated-shape`, `responses.outcomes-shape` | `wrong_response_shape` |
 | [CORE-13](HGK-Core.md#core-13-links-from-configured-origins-only) | Core | MUST | 1 | T7, S7 | `responses.configured-origins` | `urls_from_request` |
@@ -66,6 +66,7 @@ Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profi
 | [APR-9](HGK-Approver.md#apr-9-credential-management-and-recovery-are-gated) | Approver | MUST; SHOULD (cooling-off) | 1 | SA-4 | `approver.credential-change-gated`, `approver.credential-notice`, `approver.cooling-off` | `credential_change_not_gated`, `no_credential_notice`, `no_cooling_off` |
 | [APR-10](HGK-Approver.md#apr-10-approval-page-hardening) | Approver | MUST | 1 | T8, SA-7, owner decision 2026-11-28 | `approver.page-headers`, `approver.csrf`, `approver.wrong-account-hidden`, `approver.unusual-characters-blocked` | `drop_page_headers`, `no_csrf`, `unusual_characters_allowed` |
 | [APR-11](HGK-Approver.md#apr-11-no-approval-method-downgrade) | Approver | MUST | 1 | SA-5 | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` | `accept_disallowed_profile` |
+| [APR-12](HGK-Approver.md#apr-12-delegated-authority-never-approves) | Approver | MUST | 1 | Owner decision 2026-11-30 (RFC 8693); PRD principle 1 | `approver.token-cannot-approve` | `token_can_approve` (planned) |
 
 ## HGK-Actor
 
@@ -76,6 +77,7 @@ Normative text: [HGK-Actor.md](HGK-Actor.md). The rest of HGK-Actor (signals, we
 | [ACT-1](HGK-Actor.md#act-1-unknown-by-default-requesters-cant-lower-their-class) | Actor | MUST | 1 | A1, A3 | `actor.default-unknown`, `actor.claims-cannot-lower` | `trust_client_class` |
 | [ACT-2](HGK-Actor.md#act-2-evidence-precedence) | Actor | MUST | 2 | A1, A2 | `actor.precedence` | `score_overrides_declaration` |
 | [ACT-3](HGK-Actor.md#act-3-escalate-only-within-a-session) | Actor | MUST | 2 | A2 | `actor.escalate-only` | `class_resets_per_request` |
+| [ACT-4](HGK-Actor.md#act-4-delegated-tokens-rfc-8693) | Actor | MUST (when delegated tokens are accepted) | 2 | Owner decision 2026-11-30; RFC 8693 | `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored` | `ignore_act_claim`, `trust_unvalidated_act` (planned) |
 
 ## HGK-Audit
 
@@ -96,4 +98,4 @@ Normative text: [HGK-Audit.md](HGK-Audit.md). All of HGK-Audit is Level 2.
 
 ## Completeness check (K2 step 5)
 
-Every requirement ID above has a source and at least one conformance test. Two parts of requirements are checked by the assessor rather than by a test, because they can't be observed from outside: an append-only audit store (AUD-4) and the retention period (AUD-6). Tests that need a test-mode hook (CORE-3, POL-2, AUD-5) or are skipped unless configured (APR-6 `device` mode, APR-8, POL-2 without an engine) are noted in the specification.
+Every requirement ID above has a source and at least one conformance test. Fault switches marked "planned" are added to `broken-service` with their tests in K3-d. Two parts of requirements are checked by the assessor rather than by a test, because they can't be observed from outside: an append-only audit store (AUD-4) and the retention period (AUD-6). Tests that need a test-mode hook (CORE-3, POL-2, AUD-5) or are skipped unless configured (APR-6 `device` mode, APR-8, POL-2 without an engine) are noted in the specification.

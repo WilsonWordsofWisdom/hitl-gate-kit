@@ -188,6 +188,8 @@ paths:
                     type: object
                     description: PublicKeyCredentialRequestOptions, with userVerification required.
                   challenge_id: { type: string }
+        "403":
+          description: No CSRF token, or the request is authenticated only by a bearer token (delegated authority never approves, APR-12).
         "404":
           description: Unknown ticket, or not the signed-in account holder's (APR-10).
         "409":
@@ -226,6 +228,8 @@ paths:
                   state: { const: approved }
         "400":
           description: Refused; counts as a failed attempt (CORE-19).
+        "403":
+          description: No CSRF token, or the request is authenticated only by a bearer token (delegated authority never approves, APR-12).
         "404":
           description: Unknown ticket, or not the signed-in account holder's.
         "409":
@@ -250,6 +254,8 @@ paths:
                 required: [state]
                 properties:
                   state: { const: rejected }
+        "403":
+          description: No CSRF token, or the request is authenticated only by a bearer token (delegated authority never approves, APR-12).
         "404":
           description: Unknown ticket, or not the signed-in account holder's.
         "409":

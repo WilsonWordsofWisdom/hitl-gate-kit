@@ -55,7 +55,7 @@ With faults on, it prints a warning listing them at start-up.
 | `GET /approve/{ticket}` | The approval page (APR-4, APR-10) | – |
 | `POST /approve/{ticket}/webauthn/options`, `/approve`, `/decline` | Approval endpoints; need the page's `X-CSRF-Token` | – |
 | `GET /hitl/tickets/{id}` | Ticket status, requester only | – |
-| `POST /oauth/token` | A bearer token for an API or MCP client (`client_id`, `username`, `password`, optional `audience`, optional `agent: true` for protocol identity) (CORE-10) | – |
+| `POST /oauth/token` | A bearer token for an API or MCP client (`client_id`, `username`, `password`, optional `audience`, optional `agent: true` for protocol identity, standing in for an RFC 8693 `act` claim until the token-exchange endpoint arrives in K3-d) (CORE-10) | – |
 | `GET /api/notices` | What signed-in users are told, including observe mode (CORE-16) | – |
 | `/hgk-test/*` | Test-mode hooks | – |
 

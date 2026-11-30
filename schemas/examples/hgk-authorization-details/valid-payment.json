@@ -1,0 +1,12 @@
+[
+  {
+    "type": "urn:hgk:gated-action:v1",
+    "locations": ["https://app.example.org"],
+    "actions": ["pay_invoice"],
+    "identifier": "invoice/INV-2041",
+    "ticket_id": "hitl_EXAMPLE0example0EXAMPLE0example0EXAMPLE0ex",
+    "payload_hash": "EXAMPLEexampleEXAMPLEexampleEXAMPLEexample0",
+    "summary": { "Amount": "1250.00 GBP", "To": "Northwind Supplies Ltd", "Invoice": "INV-2041" },
+    "confirmation_code": "K7-42"
+  }
+]

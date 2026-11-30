@@ -12,7 +12,7 @@ HGK-Approver defines what an approval must prove, and the approver profiles that
 | [OIDC step-up](#5-oidc-step-up-profile) | **Draft** until validated with two identity providers (v0.2) |
 | [CIBA with RAR](#6-ciba-with-rar-profile) | **Draft** (v0.3) |
 
-A service claims Level 1 with at least one profile that meets APR-1 to APR-5 and APR-9 to APR-11.
+A service claims Level 1 with at least one profile that meets APR-1 to APR-5 and APR-9 to APR-11, and with APR-12 for the service as a whole.
 
 ## 1. Approval requirements
 
@@ -138,6 +138,18 @@ Where the approval channel is not origin-bound (OIDC with a phishable method, CI
 - **Source:** security review SA-5.
 - **Tested by:** `approver.disallowed-profile-refused`, `approver.policy-version-recorded`.
 
+### APR-12: Delegated authority never approves
+
+**Level 1.** A ticket MUST move to `approved` only through an approver profile (sections 4 to 6), as the account holder in person. Nothing a requester holds can stand in for that:
+
+1. no access token can approve: not a delegated token (RFC 8693), however narrowly scoped, not one carrying `may_act`, and not one from token exchange whose subject is the account holder;
+2. the approval endpoints MUST refuse a request authenticated only by a bearer token, and MUST NOT treat the requester's session or client as the approver;
+3. an approval profile that uses an identity provider (OIDC step-up, CIBA) MUST obtain a fresh authentication of the person for this ticket (sections 5 and 6), never reuse a token the requester already holds.
+
+- **Rationale:** HGK's control is the person's own approval of the exact action. A delegated token carries the agent's authority, so it can get an action gated but never approved; accepting it would let the agent approve its own request.
+- **Source:** owner decision 2026-11-30 (RFC 8693 adoption); PRD principle 1.
+- **Tested by:** `approver.token-cannot-approve`.
+
 ## 2. Approving and declining (all profiles)
 
 - The gate moves a ticket from `pending` to `approved` with an atomic conditional update that also checks the ticket is still `pending` and unexpired (HGK-Core CORE-7, CORE-8).
@@ -187,19 +199,49 @@ The approval page offers a "use another device" route (APR-6): the person opens 
 
 - **Request:** an authorisation request with `acr_values` naming a phishing-resistant method, `max_age=0`, and `nonce = base64url(SHA-256(ticket_id + "|" + payload_hash + "|" + server_nonce))`, with the server nonce stored as in section 4.2.
 - **Verification:** the ID token's signature, `iss`, `aud`, `nonce`, `acr` and `auth_time`. `acr` or `amr` (RFC 8176) MUST show a phishing-resistant method, and `auth_time` MUST be later than the ticket's creation, so an existing single sign-on session can't approve. The token's subject MUST be the ticket's account holder.
+- **Authorization details:** the request carries one HGK authorization details object for the ticket (section 7), and the token response's `authorization_details` MUST match it exactly.
 - **Cross-device:** unless the method is origin-bound, APR-6's cross-device mitigations apply.
 
 ## 6. CIBA with RAR profile
 
 **Status: Draft** (v0.3).
 
-- A backchannel authentication request whose `binding_message` carries the confirmation code (APR-7), and whose `authorization_details` (RFC 9396) name the action, the resource and the values that matter.
-- The identity provider's approval MUST be bound to the ticket as in APR-1, and APR-6's cross-device mitigations apply.
+- A backchannel authentication request whose `binding_message` carries the confirmation code (APR-7), and whose `authorization_details` is one HGK authorization details object for the ticket (section 7).
+- The identity provider's approval MUST be bound to the ticket as in APR-1, the token response's `authorization_details` MUST match the request exactly, and APR-6's cross-device mitigations apply.
 
-## 7. References
+## 7. Authorization details for identity-provider profiles (RFC 9396)
+
+**Status: Draft**, with the OIDC step-up (v0.2) and CIBA (v0.3) profiles. The WebAuthn profile doesn't use it: the service's own approval page shows the summary (APR-4).
+
+When the person approves at an identity provider, OAuth 2.0 Rich Authorization Requests (RFC 9396) let the provider show exactly what is being approved. HGK defines one `authorization_details` type for this, so every identity provider sees the same description of a gated action. Its JSON Schema is [`schemas/hgk-authorization-details.schema.json`](../schemas/hgk-authorization-details.schema.json).
+
+| Field | Meaning |
+|---|---|
+| `type` | `urn:hgk:gated-action:v1` |
+| `locations` | The service's configured origin (CORE-13) |
+| `actions` | The action's name in the policy, alone |
+| `identifier` | The resource (type and ID), for example `invoice/INV-2041` |
+| `ticket_id` | The ticket (CORE-6) |
+| `payload_hash` | The ticket's request hash (CORE-5) |
+| `summary` | The values that matter, as the approval page would show them (APR-4), for example `{"Amount": "1250.00 GBP", "To": "Northwind Supplies Ltd"}` |
+| `confirmation_code` | The ticket's confirmation code, when it has one (APR-7) |
+
+RFC 9396 stores a consent as a grant that can yield more than one token, and leaves replay and per-transaction binding to the implementer. An HGK approval is one-time, so a profile using these details MUST:
+
+1. **send one object for one ticket**, built from the ticket record, never from the request (APR-4);
+2. **protect it in transit:** push it (PAR, RFC 9126) or sign it (JAR, RFC 9101), because details carried through the browser can be changed (RFC 9396 section 12);
+3. **check the result exactly:** the `authorization_details` the identity provider returns MUST equal what was sent, compared as exact strings with no normalisation, or the approval is refused and counts as a failed attempt (CORE-19);
+4. **use the approval once:** request no refresh token, and never use the resulting grant or token for another ticket, or to approve again (APR-3, APR-12);
+5. **block disguised values before sending:** a summary that APR-10 would block is never sent to the identity provider, because the service can't control how the provider displays it.
+
+*Note:* the summary repeats values the person already sees on the requesting screen. It holds no secrets, credentials or enrolment codes (CORE-14 item 4 applies here too).
+
+## 8. References
 
 - W3C Web Authentication, Level 3.
 - RFC 8176: Authentication Method Reference values.
+- RFC 8693: OAuth 2.0 Token Exchange.
+- RFC 9101: JWT-Secured Authorization Request (JAR); RFC 9126: Pushed Authorization Requests (PAR).
 - RFC 9396: OAuth 2.0 Rich Authorization Requests.
 - OpenID Connect Core 1.0; OpenID Connect Client-Initiated Backchannel Authentication (CIBA) Core 1.0.
 - IETF draft-ietf-oauth-cross-device-security (cross-device flows: security best current practice).

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK authorization details (RFC 9396)",
+  "description": "The authorization_details an identity-provider approver profile sends for one ticket (spec/HGK-Approver.md section 7): exactly one object of type urn:hgk:gated-action:v1, built from the ticket record.",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["type", "locations", "actions", "identifier", "ticket_id", "payload_hash", "summary"],
+    "properties": {
+      "type": { "const": "urn:hgk:gated-action:v1" },
+      "locations": {
+        "description": "The service's configured origin (CORE-13).",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1,
+        "items": { "type": "string", "format": "uri", "pattern": "^https?://[^/?#@]+$" }
+      },
+      "actions": {
+        "description": "The action's name in the policy, alone.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1,
+        "items": { "$ref": "common.schema.json#/$defs/actionName" }
+      },
+      "identifier": {
+        "description": "The resource: type and ID, for example invoice/INV-2041.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*/.+$",
+        "maxLength": 200
+      },
+      "ticket_id": { "$ref": "common.schema.json#/$defs/ticketId" },
+      "payload_hash": {
+        "description": "The ticket's request hash: SHA-256, base64url without padding (CORE-5).",
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "summary": {
+        "description": "The values that matter, as the approval page would show them (APR-4). No secrets (CORE-14).",
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 12,
+        "propertyNames": { "minLength": 1, "maxLength": 40 },
+        "additionalProperties": { "type": "string", "maxLength": 200 }
+      },
+      "confirmation_code": { "$ref": "common.schema.json#/$defs/confirmationCode" }
+    }
+  }
+}

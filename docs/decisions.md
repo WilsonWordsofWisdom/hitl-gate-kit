@@ -306,3 +306,26 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **Reset hook (owner decision):** a second run failed because each run's virtual authenticator needs a fresh first passkey and the accounts still held the last run's (APR-5 rightly blocks re-enrolling). `POST /hgk-test/reset` returns a test account and its test data to their starting state (passkeys, tickets, cool-downs, rate counters, notices, and the data the gated actions use); audit records are kept (AUD-4). The hooks rule now reads "read state, inject failures, or reset a test account". The config field `hooks.reset` is optional but recommended.
 - **Levels:** a requirement passes if any of its tests passes and none fails; a level is met only if all its requirements pass. Untested requirements block a level, so no level can be met until the catalogue is complete (K3-d).
 - **Exit codes:** 0 met (or, without `--require-level`, no test failed), 1 not met or a test failed, 2 usage, 3 could not start.
+
+## 2026-11-30: RFC 8693 token exchange: identity evidence, never approval
+
+**Decision (owner, option A):** the kit adopts OAuth 2.0 Token Exchange (RFC 8693) as **evidence of who is acting**, not as authorisation of gated actions, and fixes the rules in the specification now, before the test catalogue is built:
+
+- **New ACT-4 (Level 2, when the service accepts delegated tokens):** an `act` claim counts only in a validated token (signature, trusted issuer, audience, expiry) and makes the request `declared_agent` (protocol identity); `act` in any other token is ignored; a nested `act` is a delegation chain, every link agent evidence; `may_act` never lowers a class and never counts as approval.
+- **CORE-10 extended:** for a delegated token the requester also includes the outermost actor, so one agent can't redeem a ticket another agent obtained for the same person.
+- **New APR-12 (Level 1):** delegated authority never approves. No access token can approve a ticket, however scoped; approval endpoints refuse bearer-token-only requests; identity-provider approver profiles need a fresh authentication of the person for the ticket.
+
+**Why:** a delegated token is strong evidence that an agent is acting, because the authorisation server, not the agent, writes `act`. But it carries the agent's authority, and HGK's control is the person's own approval of the exact action: a token can get an action gated, never approved. Before this, the specification mentioned `act` only as an example (ACT-2) and the "no delegated approval" rule was implied rather than stated.
+**Alternatives:** treat a narrowly scoped delegated token as sufficient for some actions (rejected: it would let an agent approve its own request); leave it for v0.3 (rejected by the owner: the rules should be fixed before the catalogue).
+**Impact:** the index gains ACT-4 and APR-12 (43 requirements) and four planned fault switches (`ignore_act_claim`, `trust_unvalidated_act`, `ignore_actor_in_requester`, `token_can_approve`). `broken-service` gets a token-exchange endpoint and those switches, and the suite their tests, in K3-d. The MCP profile (v0.3) builds on ACT-4. The prototype's MCP tokens are checked against ACT-4 in K4.
+
+## 2026-11-30: RFC 9396 authorization details: describing the action, never approving it
+
+**Decision (owner, option A, with the RFC 8693 change):** OAuth 2.0 Rich Authorization Requests (RFC 9396) are incorporated in two places, neither adding a Level requirement:
+
+- **Identity-provider approver profiles** (HGK-Approver section 7; Draft with OIDC step-up in v0.2 and CIBA in v0.3): HGK defines one `authorization_details` type, `urn:hgk:gated-action:v1` (ticket, payload hash, action, resource, origin, summary, confirmation code), with a JSON Schema. A profile sends exactly one object for one ticket, built from the ticket record; pushes (PAR) or signs (JAR) it; refuses the approval unless the returned details match exactly; requests no refresh token and never reuses the grant; and never sends a summary that APR-10 would block.
+- **Agent tokens** (HGK-Policy section 4, informative): `authorization_details` on an agent's token can only make a decision stricter (an action outside them should be denied); they describe what an agent may ask for, never what the person approved (APR-12).
+
+**Why:** RAR solves "show the person exactly what they are approving" at an identity provider, the same problem the approval page solves for WebAuthn (APR-4), and gives every identity provider one description of a gated action. But RFC 9396 stores consent as a reusable grant and leaves replay and per-transaction binding to the implementer (sections 6, 11.2, 12), so the profile rules turn it into a one-time, ticket-bound approval.
+**Not adopted:** RAR as a core or Level 1 requirement (the WebAuthn profile doesn't need it, and identity-provider support is still thin); a scoped delegated token as approval (APR-12).
+**Sources:** RFC 9396 (read in full); a vendor article on scoping agent permissions with RAR (MojoAuth, 2026-08-06), whose "token exchange says who, RAR says what" pairing goes beyond the RFC, which doesn't mention RFC 8693.
