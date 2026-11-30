@@ -127,7 +127,7 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 | CORE-7 | Lifetime at most 10 minutes, checked on read and on use | T3 |
 | CORE-8 | States `pending → approved → consumed`; `pending → rejected / expired`; nothing else | T5 |
 | CORE-9 | Used exactly once, atomically; concurrent attempts produce one winner | T2 |
-| CORE-10 | Only the requester redeems (same web session, or same OAuth client plus user); others get `wrong_session`. Bearer tokens must be issued for this server (audience checked; no token passthrough); sender-constrained tokens (DPoP, RFC 9449, or mutual TLS) recommended, and expected at Level 3 | T6, SA-13 |
+| CORE-10 | Only the requester redeems (same web session, or same OAuth client plus user); others get `wrong_session`. For a delegated token (RFC 8693) the requester also includes the acting party (the outermost `act`), so one agent can't redeem another's ticket. Bearer tokens must be issued for this server (audience checked; no token passthrough); sender-constrained tokens (DPoP, RFC 9449, or mutual TLS) recommended, and expected at Level 3 | T6, SA-13, RFC 8693 |
 | CORE-11 | Changed payload or stored state after approval gives `payload_mismatch` | T1 |
 | CORE-12 | The gated response (section 4.2) | FR21, FR24 |
 | CORE-13 | Approval links and redirects built from configured origins only | T7, S7 |
@@ -164,19 +164,21 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 | APR-9 | Credential management and recovery are gated: adding or removing an approver credential and changing recovery details are `critical` actions in every policy (POL-1). Recovery that leaves no approver credential falls back to the first-credential rule in APR-5. The account holder is notified on every registered channel when a credential is added or removed. A new credential should not approve tickets until a cooling-off period, set in the policy's gate settings, has passed | SA-4 |
 | APR-10 | The approval page and its endpoints are hardened: only the ticket's account holder, signed in, can view a ticket; framing blocked (`frame-ancestors 'none'`); CSRF protection on approve and decline; approval-only cookies are `__Host-` and `SameSite=Strict`; a Content Security Policy; `Referrer-Policy: no-referrer` (the ticket ID is in the URL); `Cache-Control: no-store`. User-controlled values in the summary are escaped, and bidirectional-override and confusable characters are neutralised or flagged | T8, SA-7 |
 | APR-11 | No approval-method downgrade: the ticket records, when created, the approver profiles the policy allows for its action and the policy version; an approval through any other profile is refused | SA-5 |
+| APR-12 | Delegated authority never approves: no access token (including an RFC 8693 delegated token or one carrying `may_act`) can approve; approval endpoints refuse bearer-token-only requests; identity-provider profiles need a fresh authentication of the person | RFC 8693 adoption |
 
 | Profile | Binding | Status |
 |---|---|---|
 | **WebAuthn** | Challenge `SHA-256(ticket_id "\|" payload_hash "\|" nonce)`, `userVerification: required`, origin and RP ID checked, credential belongs to the ticket's user | Stable (proven in the prototype) |
-| **OIDC step-up** | `acr_values`, `max_age=0`, `nonce = base64url(SHA-256(ticket_id "\|" payload_hash "\|" server_nonce))`; verify signature, `iss`, `aud`, `nonce`, `acr`, `auth_time`. `acr` or `amr` (RFC 8176) must show a phishing-resistant method, and `auth_time` must be later than the ticket's `created_at`, so an existing single sign-on session can't approve | Draft until validated with two identity providers |
-| **CIBA with RAR** | `binding_message` with the confirmation code; `authorization_details` naming action and resource | Draft (v0.3) |
+| **OIDC step-up** | `acr_values`, `max_age=0`, `nonce = base64url(SHA-256(ticket_id "\|" payload_hash "\|" server_nonce))`; verify signature, `iss`, `aud`, `nonce`, `acr`, `auth_time`. `acr` or `amr` (RFC 8176) must show a phishing-resistant method, and `auth_time` must be later than the ticket's `created_at`, so an existing single sign-on session can't approve. Carries one HGK `authorization_details` object (RFC 9396) for the ticket, pushed or signed, matched exactly on return, used once | Draft until validated with two identity providers |
+| **CIBA with RAR** | `binding_message` with the confirmation code; `authorization_details`: one HGK object (type `urn:hgk:gated-action:v1`: ticket, payload hash, action, resource, summary), matched exactly on return | Draft (v0.3) |
 
 ### 4.4 HGK-Policy, HGK-Actor, HGK-Audit, HGK-Rollout
 
 - **Policy (normative):** YAML or JSON with a JSON Schema: a `version`; `read_only` actions; per-action decisions for each actor class (`human`, `declared_agent`, `suspected_agent`, `unknown`); `critical` actions; gate settings (lifetime, allowed approver profiles per action, credential cooling-off period). Loaded at start-up, read-only; invalid policy stops start-up. AuthZEN mapping: subject = user plus actor class; action; resource = type plus ID; context = route and evidence.
   - **POL-1:** the start-up check refuses a policy in which, for any action that isn't read-only, the decision for `human`, `declared_agent` or `suspected_agent` is looser than the decision for `unknown` (strictness: `deny` > `gate` > `allow`). Actor classes come from evidence an agent may forge, so a class can make a decision stricter but never looser. The reserved actions `approver_credential_add`, `approver_credential_remove` and `recovery_change` (APR-9) must be listed as `critical`, and no actor class may `allow` them. (SA-2, SA-4)
   - **POL-2:** where an external policy decision point (an AuthZEN service, OPA, Cedar) is used, the gate applies the stricter of the local policy and the engine's answer; calls to the engine are authenticated; an engine error or timeout fails closed (CORE-3). (SA-10)
-- **Actor (mostly informative; ACT-1 to ACT-3):** normative parts are the classes, the evidence precedence (protocol identity > self-declaration > behaviour score > default), **escalate-only** within a session, and detection **never loosens** a decision. Signals are informative, with an explicit warning that they may score 0 for modern agents.
+  - **Agent tokens scoped with `authorization_details` (RFC 9396, informative):** they can only make a decision stricter (an action outside them should be denied); they describe what an agent may ask for, never what the person approved (APR-12).
+- **Actor (mostly informative; ACT-1 to ACT-4):** normative parts are the classes, the evidence precedence (protocol identity > self-declaration > behaviour score > default), **escalate-only** within a session, and detection **never loosens** a decision. Signals are informative, with an explicit warning that they may score 0 for modern agents. Where the service accepts OAuth 2.0 Token Exchange (RFC 8693) tokens, an `act` claim in a validated token makes the request `declared_agent`; `act` in an unvalidated token is ignored, and `may_act` never lowers a class or counts as approval (ACT-4).
 - **Audit (normative, Level 2; AUD-1 to AUD-6):** a record for every decision, ticket change, approval, decline, redemption, denial and observe-mode decision. Never secrets, tokens, enrolment codes or assertions. Network addresses are stored as a keyed HMAC with a rotated key, never a plain hash (an IPv4 hash can be reversed). Records are tamper-evident (a hash chain or an append-only store). At Level 2 a failed audit write blocks the gated action. `evidence` is minimised, with data-protection and retention notes in the guide. (SA-11)
 - **Rollout (informative):** observe (time-boxed) → tune → freeze → enforce. Detection rates only reported after the freeze.
 
@@ -195,7 +197,7 @@ erDiagram
   TICKET {
     string id "≥128-bit random"
     string user_id
-    string requester "session id, or OAuth client + user"
+    string requester "session id; or OAuth client + user (+ outermost act, RFC 8693)"
     string action
     string resource "type + id"
     string payload_hash "method, route, query, canonical body"

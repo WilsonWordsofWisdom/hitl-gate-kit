@@ -53,7 +53,7 @@
 
 1. Runner (TypeScript + Playwright) and the `hgk.config.yaml` format with a JSON Schema and a sample config. → verify: an invalid config fails with a clear message. **Done (2026-11-30): config in K3-a; the runner, level reporting and the `run` command in K3-c.**
 2. Approver drivers: `webauthn-virtual` and `manual`; `oidc-mock` as a stretch, with throwaway keys generated at start-up. → verify: each driver approves a ticket on `broken-service` with no faults switched on. **`webauthn-virtual` and `manual` done (2026-11-30, K3-c); `oidc-mock` not started.**
-3. Test catalogue (about 30 tests) in the groups in [architecture.md](architecture.md) section 8, each tagged with requirement IDs. → verify: every Level 1 and Level 2 requirement has at least one test.
+3. Test catalogue (about 30 tests) in the groups in [architecture.md](architecture.md) section 8, each tagged with requirement IDs. → verify: every Level 1 and Level 2 requirement has at least one test. Includes the RFC 8693 rules (ACT-4, APR-12, CORE-10's actor binding): `broken-service` gets a token-exchange endpoint and their fault switches (decision 2026-11-30).
 4. Production guard: refuse a base URL marked as production without an explicit override. → verify: unit test. **Done (2026-11-30, K3-a).**
 5. Reporters: JUnit XML, JSON, self-contained HTML (from the signed-off mockup); `--require-level` exit code. → verify: report renders for pass, fail, skip and could-not-start runs.
 6. `examples/broken-service` with one switch per fault (allow reuse, skip the payload check, skip the state check, accept any account's approval, build URLs from the request, no expiry, no rate limit, observe with no end time…). Alongside it, the **test-mode hooks contract** (requests, responses, and how hooks stay off in production, including the failure-injection hooks for CORE-3, POL-2 and AUD-5) in `schemas/openapi.yaml`, with `broken-service` as the reference implementation adopters can copy (decision 2026-11-30). → verify: **every switch makes its matching test fail**; with no switches the service passes Level 2. **Built (2026-11-30, K3-b1 to K3-b3): all 53 switches, each with a service-level test; the "every switch makes its matching conformance test fail" check follows with the test catalogue (K3-d) and CI (K3-f).**
@@ -101,7 +101,7 @@ Chapters in `guide/`:
 
 1. Extract `@hgk/core` (policy, classifier framework, hash with JCS tested against RFC 8785 vectors, ticket state machine, guard, responses), with policy and classifier configuration injected rather than read from files. → verify: unit tests ported; no Next.js or Drizzle imports in core.
 2. `@hgk/webauthn`, `@hgk/postgres` (with migrations), `@hgk/express`, `@hgk/next`. → verify: each package's tests pass.
-3. `@hgk/oidc` validated with two identity providers (O6). → verify: suite passes using each provider; profile moves from Draft to Stable, or the failure is logged.
+3. `@hgk/oidc` validated with two identity providers (O6), including the HGK `authorization_details` type (RFC 9396) where the provider supports it. → verify: suite passes using each provider; profile moves from Draft to Stable, or the failure is logged.
 4. `examples/express-minimal`. → verify: passes Level 2.
 5. Move the prototype onto the SDK. → verify: the prototype passes Level 2, and all its existing unit and end-to-end tests still pass.
 6. npm publishing with provenance, from CI only, human-gated. → verify: provenance verifies on the registry.
@@ -112,7 +112,7 @@ Every dependency is checked on the registry (age, downloads, maintainer) before 
 
 **Repo:** Kit + Prototype · **Effort:** 3-4 weeks
 
-1. CIBA with RAR approver profile (closes G3, a real phone channel). → verify: suite passes with a CIBA-capable identity provider.
+1. CIBA with RAR approver profile (closes G3, a real phone channel), using the HGK `authorization_details` type. → verify: suite passes with a CIBA-capable identity provider.
 2. MCP profile tests (Level 3). → verify: the prototype passes Level 3.
 3. Web Bot Auth strict (replay protection, path binding) and Content-Digest (G7). → verify: tests for replay and path tampering.
 4. Explore the gateway pattern for older systems. → verify: a decision logged with findings.

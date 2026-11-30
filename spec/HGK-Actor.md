@@ -29,7 +29,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 
 **Level 2.** When there is evidence, the gate MUST apply it in this order, the first match deciding the class:
 
-1. **protocol identity:** a verified signature or token claim that the requester is an agent (Web Bot Auth, an MCP token's `act` claim, a verified Poppy session; profiles in v0.3) → `declared_agent`;
+1. **protocol identity:** a verified signature or token claim that the requester is an agent (an `act` claim in a validated delegated token, ACT-4; Web Bot Auth and verified Poppy sessions, profiles in v0.3) → `declared_agent`;
 2. **self-declaration:** the requester says it is an agent → `declared_agent`;
 3. **behaviour score:** signals over a threshold the service sets → `suspected_agent`;
 4. **earlier evidence in the session** (ACT-3) → the earlier agent class;
@@ -49,6 +49,22 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 
 *Note:* "agent evidence", as used in HGK-Approver APR-6, means the request or its session is classed `declared_agent` or `suspected_agent`.
 
+### ACT-4: Delegated tokens (RFC 8693)
+
+**Level 2, when the service accepts tokens issued through OAuth 2.0 Token Exchange (RFC 8693).** An access token's `act` (actor) claim says that someone other than its subject is acting for the subject. Where the service accepts such tokens:
+
+1. the gate MUST read `act` only from a token it has validated: signature, issuer (an authorisation server it trusts), audience (CORE-10) and expiry. An `act` claim in any other token MUST be ignored;
+2. a validated token with an `act` claim MUST be classed `declared_agent`, as protocol identity (ACT-2, rule 1). This holds whatever the token's subject, scopes or client is, and whether the actor is described as an agent, a service or a person: whoever is acting is not the account holder;
+3. a nested `act` claim (an actor acting for an actor) is a delegation chain. Every link is agent evidence; the outermost `act` is the party presenting the token (CORE-10);
+4. a `may_act` claim states who is permitted to act for the subject. It MUST NOT lower a class, MUST NOT count as an approval (HGK-Approver APR-12), and is not evidence that the requester is the account holder;
+5. as with every class, `act` can only raise the class (ACT-1). A token without `act` is not evidence of a human.
+
+- **Rationale:** a delegated token is the strongest protocol-level statement that an agent, not the person, is making the request, because the authorisation server, not the agent, puts it there. It must be read from validated tokens only, or a client could forge it, and it must never be mistaken for the person's own consent.
+- **Source:** owner decision 2026-11-30 (RFC 8693 adoption); RFC 8693 sections 4.1 (`act`) and 4.4 (`may_act`).
+- **Tested by:** `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored`.
+
+*Note:* without token exchange, the service skips these tests. An MCP server that exchanges a client's token before calling the service produces exactly these tokens; the MCP profile (v0.3) builds on this requirement.
+
 ## 3. Signals (informative)
 
 Behaviour signals include automation flags (`navigator.webdriver`), untrusted input events, no pointer movement before a click, very fast or very regular input timing, missing browser headers, agent tokens in the User-Agent, and a changed client context within a session.
@@ -60,4 +76,5 @@ Classification SHOULD be recorded with each decision (HGK-Audit), including whic
 ## 4. References
 
 - Web Bot Auth (IETF draft, HTTP message signatures for bots and agents).
-- Model Context Protocol, authorization; RFC 8693 (`act` claim).
+- RFC 8693: OAuth 2.0 Token Exchange (`act` and `may_act` claims).
+- Model Context Protocol, authorization.

@@ -62,7 +62,8 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 ### 6.2 In scope
 
 - The gate and tickets.
-- Approver requirements and profiles (WebAuthn stable in v0.1; OIDC step-up and CIBA marked draft).
+- Approver requirements and profiles (WebAuthn stable in v0.1; OIDC step-up and CIBA marked draft), including the HGK `authorization_details` type (RFC 9396) that identity-provider approvals use to show exactly what is approved.
+- Delegated tokens (OAuth 2.0 Token Exchange, RFC 8693) as evidence of who is acting, never as approval.
 - The policy format, with a mapping to OpenID AuthZEN.
 - Agent-facing responses for web, API and MCP; optionally Poppy.
 - Audit records.
@@ -75,8 +76,8 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 
 | Level | Requires | Typical use |
 |---|---|---|
-| **Level 1** | HGK-Core except the Level 2 items below, POL-1 and POL-2, ACT-1, plus one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11 | Minimum for production |
-| **Level 2** | Level 1, plus HGK-Audit (AUD-1 to AUD-6), ACT-2 and ACT-3 (evidence precedence, escalate-only), CORE-15 (rate limits), CORE-16 (observe controls), CORE-18 and CORE-19 (approval flooding and guessing), APR-6 (approval away from the requesting session whenever there is agent evidence) and the APR-7 pending-approval cap | Recommended |
+| **Level 1** | HGK-Core except the Level 2 items below, POL-1 and POL-2, ACT-1, plus one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11, and APR-12 (delegated authority never approves) | Minimum for production |
+| **Level 2** | Level 1, plus HGK-Audit (AUD-1 to AUD-6), ACT-2 to ACT-4 (evidence precedence, escalate-only, delegated tokens where accepted), CORE-15 (rate limits), CORE-16 (observe controls), CORE-18 and CORE-19 (approval flooding and guessing), APR-6 (approval away from the requesting session whenever there is agent evidence) and the APR-7 pending-approval cap | Recommended |
 | **Level 3** | Level 2, plus the MCP profile and, where relevant, protocol identity checks (Web Bot Auth strict, Poppy) | Systems open to agent protocols |
 
 The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](architecture.md) section 4 and become normative in the specification ([spec/](../spec/)) during K2, traced in [spec/index.md](../spec/index.md).
@@ -100,6 +101,8 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 - **Specification:** Markdown with RFC 2119 keywords; JSON Schema (2020-12) for the gated response, outcomes, policy and audit record; OpenAPI 3.1 for the endpoints agents and approvers call.
 - **Canonical form for payload hashes:** RFC 8785 (JCS) recommended, and required wherever two systems must produce the same hash.
 - **Step-up challenge:** RFC 9470 `WWW-Authenticate` header on the gated response.
+- **Delegated tokens:** an `act` claim (RFC 8693) in a validated token makes the request a declared agent and binds the ticket to that actor (ACT-4, CORE-10). No token can approve (APR-12).
+- **Authorization details:** identity-provider approvals send one `urn:hgk:gated-action:v1` object (RFC 9396) per ticket, pushed or signed (RFC 9126, RFC 9101), matched exactly on return and used once.
 - **Conformance suite:** TypeScript with Playwright, shipped as a Docker image (`ghcr.io/<owner>/hgk-conformance`) so adopters need no Node toolchain. Configured with `hgk.config.yaml`. Outputs JUnit XML, JSON and HTML.
 - **Reference SDK (v0.2):** TypeScript on Node. `@hgk/core` depends only on the platform's crypto and a schema validator; no framework or database code.
 - **Hosting:** none. The kit runs in the adopter's environment and CI. No cloud resources are provisioned.
@@ -114,6 +117,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 | The suite passes faulty implementations | Every `broken-service` fault switch must make its matching test fail |
 | OIDC `nonce` binding or CIBA assumptions fail with real identity providers | Those profiles stay draft until validated with two providers; WebAuthn is the complete v0.1 profile |
 | Adopters treat detection as the control | HGK-Actor is informative; the guide's threat model says so plainly; Level 1 must be safe with every agent `unknown` |
+| Adopters treat a delegated or narrowly scoped token (RFC 8693, RFC 9396) as the person's approval | APR-12: no token can approve; scoped tokens can only make a decision stricter (HGK-Policy section 4); conformance tests check that a token can't approve |
 | Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | At Level 2, APR-6 requires a different device whenever there is agent evidence and APR-7 requires a pending-approval cap (SA-8, SA-14); the guide gives the options |
 | Developing in public exposes drafts and mistakes | Push only reviewed content; mark drafts; releases are reviewed and signed |
 | Live-agent evidence is thin (one agent tested live) | More Phase 6 runs before the guide (K0 step 2); the guide states limits honestly |

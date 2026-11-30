@@ -12,6 +12,7 @@ Machine-readable contracts for the [HGK specification](../spec/index.md): JSON S
 | `ticket-invalid.schema.json` | `ticket_invalid` (409; 404 for `not_found`) | HGK-Core 5.2 |
 | `ticket-status.schema.json` | The ticket status endpoint; no extra fields, so the approval summary can't leak (CORE-14) | HGK-Core 5.3 |
 | `policy.schema.json` | The policy file, including POL-1's class strictness and reserved actions | HGK-Policy 1, POL-1 |
+| `hgk-authorization-details.schema.json` | The RFC 9396 `authorization_details` an identity-provider approver profile sends for one ticket | HGK-Approver 7 |
 | `audit-record.schema.json` | One audit record, with its event types | HGK-Audit 1, AUD-1 to AUD-3 |
 | `common.schema.json` | Shared definitions (ticket ID, reasons, confirmation code) | – |
 | `openapi.yaml` | Gated action responses, ticket status, approval endpoints (paths are illustrative) | HGK-Core 5, HGK-Approver 4 |

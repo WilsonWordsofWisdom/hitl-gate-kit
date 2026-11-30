@@ -155,13 +155,13 @@ The gate MUST refuse, and MUST NOT hash, a request that can't be canonicalised, 
 
 #### CORE-10: Only the requester redeems
 
-**Level 1.** Only the requester that created a ticket MAY redeem it: the same web session, or the same OAuth client acting for the same user. Any other caller MUST receive `ticket_invalid` with reason `wrong_session`, and the ticket MUST stay as it was.
+**Level 1.** Only the requester that created a ticket MAY redeem it: the same web session, or the same OAuth client acting for the same user. For a delegated token (RFC 8693, HGK-Actor ACT-4), the requester also includes the acting party: the outermost `act` claim's subject (and its `client_id` if present). A different actor for the same user and client is a different requester. Any other caller MUST receive `ticket_invalid` with reason `wrong_session`, and the ticket MUST stay as it was.
 
 Where the requester authenticates with a bearer token, the gate MUST check that the token was issued for this service (its audience) and MUST NOT accept a token issued for another service, including one passed through by an intermediary such as an MCP server. Sender-constrained tokens (DPoP, RFC 9449, or mutual TLS) SHOULD be used; the Level 3 profile is expected to require them.
 
-- **Rationale:** an approval obtained in one session must not be usable from another, and a stolen or passed-through token must not stand in for the requester.
-- **Source:** prototype control T6; security review SA-13.
-- **Tested by:** `tickets.wrong-session`, `tickets.foreign-token-refused`.
+- **Rationale:** an approval obtained in one session must not be usable from another, a stolen or passed-through token must not stand in for the requester, and one agent must not redeem a ticket another agent obtained for the same person.
+- **Source:** prototype control T6; security review SA-13; owner decision 2026-11-30 (RFC 8693 actors).
+- **Tested by:** `tickets.wrong-session`, `tickets.foreign-token-refused`, `tickets.other-actor-refused`.
 
 #### CORE-11: Payload or state changed after approval
 
@@ -328,6 +328,7 @@ The stored-state hash is computed the same way (steps 2, 5 and 6) over the store
 - RFC 3339: date and time on the internet.
 - RFC 6648: deprecating the "X-" prefix.
 - RFC 7493: the I-JSON message format.
+- RFC 8693: OAuth 2.0 Token Exchange.
 - RFC 8785: JSON Canonicalization Scheme (JCS).
 - RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP).
 - RFC 9470: OAuth 2.0 Step Up Authentication Challenge Protocol.
