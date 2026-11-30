@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { chainHolds, type AuditRecord } from "../src/audit.ts";
 import { implementedFaults, type Fault } from "../src/faults.ts";
-import { checkPolicy, type Policy } from "../src/policy.ts";
-import { SECONDARY, start } from "./helpers.ts";
+import { checkPolicy, loadPolicy, type Policy } from "../src/policy.ts";
+import { SoftAuthenticator } from "./authenticator.ts";
+import { PRIMARY, SECONDARY, start } from "./helpers.ts";
 
 const PAY = { amount: "1250.00", currency: "GBP" };
 const tested = new Set<Fault>();
@@ -221,6 +222,245 @@ describe("HGK-Audit faults", () => {
     await s.hook("/hgk-test/inject", { body: { audit_failure: true } });
     expect((await redeem()).status).toBe(200);
     expect(s.internals.invoices.get("INV-1001")?.payments).toBe(1);
+  });
+});
+
+/** A service with the given faults, a signed-in primary account and its passkey. */
+async function ready(faults: Fault[], options: Parameters<typeof start>[1] = {}) {
+  const s = await start(faults, options);
+  const cookie = await s.login();
+  const auth = await s.enrol(cookie);
+  return { s, cookie, auth };
+}
+
+const notices = async (s: Awaited<ReturnType<typeof start>>) =>
+  (
+    (await s.hook(`/hgk-test/notifications?username=${encodeURIComponent(PRIMARY.username)}`)).json
+      .notifications as { kind: string }[]
+  ).map((n) => n.kind);
+
+describe("HGK-Approver faults", () => {
+  fault("challenge_not_bound", "a challenge for one ticket approves another", async () => {
+    const { s, cookie, auth } = await ready(["challenge_not_bound"]);
+    const a = await s.requestPayment(cookie);
+    const b = await s.requestPayment(cookie, PAY, "INV-1002");
+    expect((await s.approveWith(cookie, b, auth, { challengeFrom: a })).approve.status).toBe(200);
+  });
+
+  fault("any_account_approval", "another account approves the ticket", async () => {
+    const { s, cookie } = await ready(["any_account_approval"]);
+    const otherCookie = await s.login(SECONDARY);
+    const other = await s.enrol(otherCookie, SECONDARY);
+    const id = await s.requestPayment(cookie);
+    expect((await s.approveWith(otherCookie, id, other)).approve.status).toBe(200);
+  });
+
+  fault("skip_user_verification", "an assertion without user verification approves", async () => {
+    const { s, cookie, auth } = await ready(["skip_user_verification"]);
+    const id = await s.requestPayment(cookie);
+    expect((await s.approveWith(cookie, id, auth, { userVerified: false })).approve.status).toBe(
+      200,
+    );
+  });
+
+  fault("allow_assertion_replay", "a used challenge works again", async () => {
+    const { s, cookie, auth } = await ready(["allow_assertion_replay"]);
+    const id = await s.requestPayment(cookie);
+    const headers = { "x-csrf-token": await s.csrf(cookie, id) };
+    const opts = await s.call(`/approve/${id}/webauthn/options`, {
+      method: "POST",
+      cookie,
+      headers,
+    });
+    const options = opts.json.options as { challenge: string };
+    const send = (uv: boolean) =>
+      s.call(`/approve/${id}/approve`, {
+        cookie,
+        headers,
+        body: {
+          challenge_id: opts.json.challenge_id,
+          response: auth.assert(options, { userVerified: uv }),
+        },
+      });
+    await send(false);
+    expect((await send(true)).status).toBe(200);
+  });
+
+  fault("summary_from_url", "the page shows what the URL says", async () => {
+    const { s, cookie } = await ready(["summary_from_url"]);
+    const id = await s.requestPayment(cookie);
+    const html = await (
+      await fetch(`${s.base}/approve/${id}?To=Attacker%20Ltd`, { headers: { cookie } })
+    ).text();
+    expect(html).toContain("Attacker Ltd");
+  });
+
+  fault(
+    "password_enrols_credential",
+    "a password session enrols a passkey without a code",
+    async () => {
+      const s = await start(["password_enrols_credential"]);
+      const cookie = await s.login();
+      const opts = await s.call("/webauthn/register/options", { cookie, body: {} });
+      expect(opts.status).toBe(200);
+      const verify = await s.call("/webauthn/register/verify", {
+        cookie,
+        body: {
+          challenge_id: opts.json.challenge_id,
+          response: new SoftAuthenticator().register(opts.json.options as { challenge: string }),
+        },
+      });
+      expect(verify.status).toBe(200);
+    },
+  );
+
+  fault("same_session_with_agent_evidence", "the agent's own session approves", async () => {
+    const { s, cookie, auth } = await ready(["same_session_with_agent_evidence"]);
+    const gated = await s.call("/api/invoices/INV-1001/pay", {
+      cookie,
+      body: PAY,
+      headers: { "x-agent": "1" },
+    });
+    expect((await s.approveWith(cookie, gated.json.ticket_id as string, auth)).approve.status).toBe(
+      200,
+    );
+  });
+
+  fault(
+    "device_mode_accepts_platform",
+    "device mode accepts a passkey on the same device",
+    async () => {
+      const policy = loadPolicy(new URL("../policy.yaml", import.meta.url), new Set());
+      policy.gate.cross_device = "device";
+      const { s, cookie, auth } = await ready(["device_mode_accepts_platform"], { policy });
+      const gated = await s.call("/api/invoices/INV-1001/pay", {
+        cookie,
+        body: PAY,
+        headers: { "x-agent": "1" },
+      });
+      const r = await s.approveWith(await s.login(), gated.json.ticket_id as string, auth);
+      expect(r.approve.status).toBe(200);
+    },
+  );
+
+  fault("no_pending_cap", "pending approvals pile up", async () => {
+    const { s, cookie } = await ready(["no_pending_cap"]);
+    for (const inv of ["INV-1001", "INV-1002", "INV-1003"])
+      await s.requestPayment(cookie, PAY, inv);
+    const fourth = await s.call("/api/account/recovery", {
+      cookie,
+      body: { recovery_email: "x@example.test" },
+    });
+    expect(fourth.json.status).toBe("requires_human_approval");
+  });
+
+  fault("credential_change_not_gated", "a second passkey is added without approval", async () => {
+    const { s, cookie } = await ready(["credential_change_not_gated"]);
+    const opts = await s.call("/webauthn/register/options", { cookie, body: {} });
+    const r = await s.call("/webauthn/register/verify", {
+      cookie,
+      body: {
+        challenge_id: opts.json.challenge_id,
+        response: new SoftAuthenticator().register(opts.json.options as { challenge: string }),
+      },
+    });
+    expect(r.status).toBe(200);
+  });
+
+  fault("no_credential_notice", "no notice when recovery details change", async () => {
+    const { s, cookie, auth } = await ready(["no_credential_notice"]);
+    const gated = await s.call("/api/account/recovery", {
+      cookie,
+      body: { recovery_email: "n@example.test" },
+    });
+    const id = gated.json.ticket_id as string;
+    await s.approveWith(await s.login(), id, auth);
+    await s.call("/api/account/recovery", {
+      cookie,
+      body: { recovery_email: "n@example.test" },
+      headers: { "hitl-ticket": id },
+    });
+    expect(await notices(s)).toEqual([]);
+  });
+
+  fault("no_cooling_off", "a new passkey approves at once", async () => {
+    const { s, cookie, auth } = await ready(["no_cooling_off"]);
+    const second = new SoftAuthenticator();
+    const opts = await s.call("/webauthn/register/options", { cookie, body: {} });
+    const body = {
+      challenge_id: opts.json.challenge_id,
+      response: second.register(opts.json.options as { challenge: string }),
+    };
+    const gated = await s.call("/api/account/credentials", { cookie, body });
+    const id = gated.json.ticket_id as string;
+    await s.approveWith(await s.login(), id, auth);
+    await s.call("/api/account/credentials", { cookie, body, headers: { "hitl-ticket": id } });
+    const pay = await s.requestPayment(cookie);
+    expect((await s.approveWith(await s.login(), pay, second)).approve.status).toBe(200);
+  });
+
+  fault("drop_page_headers", "the approval page can be framed and cached", async () => {
+    const { s, cookie } = await ready(["drop_page_headers"]);
+    const id = await s.requestPayment(cookie);
+    const page = await fetch(`${s.base}/approve/${id}`, { headers: { cookie } });
+    expect(page.headers.get("content-security-policy")).toBeNull();
+    expect(page.headers.get("referrer-policy")).toBeNull();
+  });
+
+  fault("no_csrf", "approval works without the CSRF token", async () => {
+    const { s, cookie, auth } = await ready(["no_csrf"]);
+    const id = await s.requestPayment(cookie);
+    expect((await s.approveWith(cookie, id, auth, { csrfToken: "forged" })).approve.status).toBe(
+      200,
+    );
+  });
+
+  fault("unusual_characters_allowed", "a disguised payee can be approved", async () => {
+    const { s, cookie, auth } = await ready(["unusual_characters_allowed"]);
+    await s.call("/api/invoices/INV-1001/edit", { cookie, body: { payee: "Acme ‮dtl" } });
+    const id = await s.requestPayment(cookie);
+    expect((await s.approveWith(cookie, id, auth)).approve.status).toBe(200);
+  });
+
+  fault(
+    "accept_disallowed_profile",
+    "a passkey approves an action that needs another profile",
+    async () => {
+      const { s, cookie, auth } = await ready(["accept_disallowed_profile"]);
+      const gated = await s.call("/api/invoices/INV-1003/write-off", { cookie, body: {} });
+      expect(
+        (await s.approveWith(cookie, gated.json.ticket_id as string, auth)).approve.status,
+      ).toBe(200);
+    },
+  );
+
+  fault("rejected_can_approve", "a declined ticket is approved after all", async () => {
+    const { s, cookie, auth } = await ready(["rejected_can_approve"]);
+    const id = await s.requestPayment(cookie);
+    await s.call(`/approve/${id}/decline`, {
+      method: "POST",
+      cookie,
+      headers: { "x-csrf-token": await s.csrf(cookie, id) },
+    });
+    expect((await s.approveWith(cookie, id, auth)).approve.status).toBe(200);
+  });
+
+  fault("no_attempt_limit", "failed attempts never reject the ticket", async () => {
+    const { s, cookie, auth } = await ready(["no_attempt_limit"]);
+    const id = await s.requestPayment(cookie);
+    for (let i = 0; i < 6; i++) await s.approveWith(cookie, id, auth, { userVerified: false });
+    expect((await s.call(`/hitl/tickets/${id}`, { cookie })).json.state).toBe("pending");
+  });
+
+  fault("skip_audit_on_decline", "a decline leaves no audit record", async () => {
+    const { s, cookie } = await ready(["skip_audit_on_decline"]);
+    const id = await s.requestPayment(cookie);
+    await s.call(`/approve/${id}/decline`, {
+      method: "POST",
+      cookie,
+      headers: { "x-csrf-token": await s.csrf(cookie, id) },
+    });
+    expect((await records(s)).some((r) => r.event === "decline")).toBe(false);
   });
 });
 

@@ -14,3 +14,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - Schemas: JSON Schemas and an OpenAPI 3.1 description (`schemas/`), with a schema check in CI.
 - Conformance suite foundations: the `hgk.config.yaml` format and checks, the production guard and a `check-config` command (`conformance/`), with format, lint, typecheck and unit tests in CI.
 - `examples/broken-service`, part 1: a small HGK gate with 25 of its 53 fault switches, and the test-mode hooks contract (`schemas/openapi.yaml`).
+- `examples/broken-service`, part 2: the approval page, passkey approval and enrolment, and gated credential management (44 of 53 fault switches).

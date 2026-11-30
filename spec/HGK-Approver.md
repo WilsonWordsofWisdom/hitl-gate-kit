@@ -106,7 +106,7 @@ Where the approval channel is not origin-bound (OIDC with a phishable method, CI
 1. Adding or removing an approver credential, and changing recovery details, MUST be `critical` gated actions in every policy (HGK-Policy POL-1).
 2. Recovery that leaves the account with no approver credential MUST fall back to the first-credential rule (APR-5, item 1).
 3. The account holder MUST be notified on every registered channel when an approver credential is added or removed. The notice MUST say what changed, when and on which device, and MUST NOT contain a sign-in link.
-4. A new credential SHOULD NOT approve tickets until a cooling-off period set in the policy has passed (RECOMMENDED: 24 hours); an approval with it before then MUST be refused if a cooling-off period is set.
+4. A credential added through `approver_credential_add` (any credential after the first) SHOULD NOT approve tickets until a cooling-off period set in the policy has passed (RECOMMENDED: 24 hours); an approval with it before then MUST be refused if a cooling-off period is set. The first credential, enrolled with out-of-band proof (APR-5), can approve at once.
 
 - **Rationale:** if credential and recovery changes aren't gated, an agent can add its own approver and bypass every other control.
 - **Source:** security review SA-4.

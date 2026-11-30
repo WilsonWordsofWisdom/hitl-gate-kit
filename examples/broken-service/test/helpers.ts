@@ -7,6 +7,7 @@ import { afterEach } from "vitest";
 import { parseFaults, type Fault } from "../src/faults.ts";
 import { loadPolicy } from "../src/policy.ts";
 import { createService, type ServiceOptions } from "../src/service.ts";
+import { SoftAuthenticator, type AuthenticatorOptions } from "./authenticator.ts";
 
 export const PRIMARY = { username: "alice@example.test", password: "a".repeat(12) };
 export const SECONDARY = { username: "bob@example.test", password: "b".repeat(12) };
@@ -90,7 +91,7 @@ export async function start(
     return r.json.ticket_id as string;
   }
 
-  /** Stands in for the approver until K3-b2 adds the approval page. */
+  /** Approves directly, for gate tests that aren't about the approver. */
   function approve(ticketId: string) {
     const t = svc.internals.tickets.get(ticketId);
     if (!t) throw new Error("no such ticket");
@@ -100,7 +101,65 @@ export async function start(
   const hook = (path: string, init: { method?: string; body?: object; key?: string } = {}) =>
     call(path, { ...init, headers: { "hgk-test-key": init.key ?? TEST_KEY } });
 
-  return { base, call, login, requestPayment, approve, hook, internals: svc.internals };
+  /** Enrols a first passkey with an enrolment code from the hook (APR-5). */
+  async function enrol(cookie: string, user = PRIMARY, auth = new SoftAuthenticator()) {
+    const code = (await hook("/hgk-test/enrolment-code", { body: { username: user.username } }))
+      .json.code as string;
+    const opts = await call("/webauthn/register/options", {
+      cookie,
+      body: { enrolment_code: code },
+    });
+    if (opts.status !== 200) throw new Error(`register options: ${opts.status}`);
+    const options = opts.json.options as { challenge: string };
+    const verify = await call("/webauthn/register/verify", {
+      cookie,
+      body: { challenge_id: opts.json.challenge_id, response: auth.register(options) },
+    });
+    if (verify.status !== 200) throw new Error(`register verify: ${verify.status}`);
+    return auth;
+  }
+
+  /** The CSRF token from the approval page's meta tag. */
+  async function csrf(cookie: string, ticketId: string) {
+    const page = await fetch(`${base}/approve/${ticketId}`, { headers: { cookie } });
+    return /<meta name="csrf" content="([^"]+)">/.exec(await page.text())?.[1] ?? "";
+  }
+
+  /** Approves through the approval endpoints with a passkey, as the page's script does. */
+  async function approveWith(
+    cookie: string,
+    ticketId: string,
+    auth: SoftAuthenticator,
+    o: AuthenticatorOptions & { csrfToken?: string; challengeFrom?: string } = {},
+  ) {
+    const headers = { "x-csrf-token": o.csrfToken ?? (await csrf(cookie, ticketId)) };
+    const opts = await call(`/approve/${o.challengeFrom ?? ticketId}/webauthn/options`, {
+      method: "POST",
+      cookie,
+      headers,
+    });
+    if (opts.status !== 200) return { options: opts, approve: opts };
+    const options = opts.json.options as { challenge: string };
+    const approveRes = await call(`/approve/${ticketId}/approve`, {
+      cookie,
+      headers,
+      body: { challenge_id: opts.json.challenge_id, response: auth.assert(options, o) },
+    });
+    return { options: opts, approve: approveRes };
+  }
+
+  return {
+    base,
+    call,
+    login,
+    requestPayment,
+    approve,
+    hook,
+    enrol,
+    csrf,
+    approveWith,
+    internals: svc.internals,
+  };
 }
 
 const addFormats = addFormatsModule as unknown as typeof addFormatsModule.default;
