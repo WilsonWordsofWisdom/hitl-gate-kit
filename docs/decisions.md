@@ -275,3 +275,9 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **APR-11 is testable:** a `write_off_invoice` action allows only the `oidc` profile, which broken-service doesn't offer, so a passkey approval must be refused.
 - **No approval-only session:** the account holder approves from any signed-in session, so APR-10's `__Host-` cookie rule doesn't arise here.
 - **The page's script hasn't run in a browser yet:** tests call the approval endpoints the way the script does. The `webauthn-virtual` driver (K3-c) will drive the real page in Playwright.
+
+## 2026-11-30: TypeScript stays at 6.0.3 until typescript-eslint supports 7
+
+**What happened:** Dependabot's update to TypeScript 7.0.2 (pull request #18) was merged. typescript-eslint 8.74 supports TypeScript below 6.1 only, so `npm ci` failed to resolve the dependencies and CI failed on `main` from then on.
+**Decision:** TypeScript goes back to 6.0.3. Dependabot's npm updates now ignore TypeScript 6.1 and later, with a comment saying when to remove the rule. The other Dependabot updates merged with it (vitest 5.1.2, @types/node 26.6.11) stay.
+**Why:** a dependency update that breaks the install is caught by CI, but nothing stopped the merge because `main` has no required checks yet (K1.6). Branch protection with the "Conformance suite" check required would have blocked it.
