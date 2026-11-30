@@ -76,12 +76,14 @@
       "description": "Test-mode hooks the service exposes in its test environment only (architecture section 8). Paths on the target's origin.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["enrolment_code", "policy_export", "audit_export", "notification_log"],
+      "required": ["test_key_env", "enrolment_code", "policy_export", "audit_export", "notification_log"],
       "properties": {
+        "test_key_env": { "$ref": "#/$defs/envName", "description": "Environment variable holding the key sent in the HGK-Test-Key header on every hook call." },
         "enrolment_code": { "$ref": "#/$defs/path", "description": "Issues a one-time enrolment code for a test account (APR-5)." },
         "policy_export": { "$ref": "#/$defs/path", "description": "Returns the loaded policy (POL-1)." },
         "audit_export": { "$ref": "#/$defs/path", "description": "Returns audit records as written (HGK-Audit)." },
         "notification_log": { "$ref": "#/$defs/path", "description": "Returns notices sent to test accounts (APR-9)." },
+        "inject": { "$ref": "#/$defs/path", "description": "Turns failure injection on or off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped." },
         "ticket_lifetime_seconds": { "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.", "type": "integer", "minimum": 1, "maximum": 600 }
       }
     },

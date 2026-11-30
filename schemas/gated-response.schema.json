@@ -9,10 +9,10 @@
     "action": { "$ref": "common.schema.json#/$defs/actionName" },
     "ticket_id": { "$ref": "common.schema.json#/$defs/ticketId" },
     "continue_url": {
-      "description": "Approval page on a configured origin (CORE-13).",
+      "description": "Approval page on a configured origin (CORE-13): https, or http on localhost in a test environment.",
       "type": "string",
       "format": "uri",
-      "pattern": "^https://"
+      "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?/)"
     },
     "message_for_user": { "$ref": "common.schema.json#/$defs/messageForUser" },
     "resume": {

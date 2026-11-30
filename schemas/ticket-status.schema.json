@@ -15,6 +15,6 @@
       "anyOf": [{ "$ref": "common.schema.json#/$defs/rejectReason" }, { "type": "null" }]
     }
   },
-  "if": { "properties": { "state": { "const": "rejected" } } },
-  "then": { "required": ["reason"], "properties": { "reason": { "$ref": "common.schema.json#/$defs/rejectReason" } } }
+  "if": { "type": "object", "properties": { "state": { "const": "rejected" } } },
+  "then": { "type": "object", "required": ["reason"], "properties": { "reason": { "$ref": "common.schema.json#/$defs/rejectReason" } } }
 }

@@ -74,6 +74,7 @@ describe("missingEnv", () => {
     expect(missingEnv(config, { HGK_PRIMARY_USERNAME: "a", HGK_PRIMARY_PASSWORD: "b" })).toEqual([
       "HGK_SECONDARY_USERNAME",
       "HGK_SECONDARY_PASSWORD",
+      "HGK_TEST_KEY",
     ]);
   });
 });

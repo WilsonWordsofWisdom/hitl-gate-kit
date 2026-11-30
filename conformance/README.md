@@ -19,13 +19,13 @@ Who this is for: a developer connecting their own service to the suite. At the e
 | **Two test accounts** | To check that one account can't see, approve or redeem the other's tickets (CORE-4, CORE-10, APR-2) | Yes |
 | **Passkey (WebAuthn) approval** on your approval page, or a person to approve by hand | The `webauthn-virtual` driver approves with a virtual authenticator in a browser; the `manual` driver waits for a person | Yes |
 | **Gated actions over HTTP with JSON bodies** that answer with the gated response | The tests send each action, expect the response in [HGK-Core section 5](../spec/HGK-Core.md), then approve and retry | Yes |
-| **Test-mode hooks** (section 4) | Some requirements can't be observed from outside without them | **Not yet:** the contract is defined in K3-b |
+| **Test-mode hooks** (section 4) | Some requirements can't be observed from outside without them | Yes: contract in [`schemas/openapi.yaml`](../schemas/openapi.yaml) |
 
 ### 2. Describe your service
 
 Copy [`hgk.config.sample.yaml`](hgk.config.sample.yaml) to `hgk.config.yaml` and fill it in. Every field is in the [reference](#5-config-reference) below; the schema is [`../schemas/hgk-config.schema.json`](../schemas/hgk-config.schema.json).
 
-Put the two test accounts' usernames and passwords in the environment variables the config names. **Credentials never go in the file:** the schema refuses them, so a config can be shared or committed safely.
+Put the two test accounts' usernames and passwords, and the test key, in the environment variables the config names. **Credentials never go in the file:** the schema refuses them, so a config can be shared or committed safely.
 
 ### 3. Map your actions
 
@@ -41,7 +41,7 @@ You don't need to list every action: one per kind of decision in your policy (ga
 
 ### 4. Test-mode hooks
 
-Your service exposes these in its **test environment only**, at the paths you give under `hooks`. They must be impossible to turn on in production.
+Your service exposes these in its **test environment only**, at the paths you give under `hooks`. The contract (requests, responses, errors) is in [`../schemas/openapi.yaml`](../schemas/openapi.yaml), tag "Test-mode hooks", and [`examples/broken-service`](../examples/broken-service/README.md) implements it as a reference to copy (`src/service.ts`, "test-mode hooks").
 
 | Hook | Lets the suite check |
 |---|---|
@@ -49,9 +49,14 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `policy_export` | Read the policy the service loaded (POL-1) |
 | `audit_export` | Read audit records as written (HGK-Audit) |
 | `notification_log` | Read notices sent to the test accounts, such as passkey changes (APR-9) |
+| `inject` (optional) | Turn failures on and off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped |
 | `ticket_lifetime_seconds` | Not a path: the shortened ticket lifetime your test mode uses, so expiry is tested in seconds (CORE-7) |
 
-**Don't build these yet.** Their exact requests, responses and protection are defined in K3-b, together with `examples/broken-service`, which implements them as a reference to copy. The hooks for injecting failures (CORE-3, POL-2, AUD-5) are defined there too.
+**Rules every hook follows:**
+
+- The hooks exist only in test mode. Your service must refuse to start in test mode when it is marked as production, and a request must never be able to turn test mode on.
+- Every call carries an `HGK-Test-Key` header. Compare it in constant time with a key from your service's environment, and give the same `404` for a missing or wrong key as for test mode being off, so the hooks can't be discovered. The suite reads the key from the environment variable named in `hooks.test_key_env`.
+- Hooks only read state or inject failures. They never approve, redeem or change a ticket, and never sign anyone in.
 
 ### 5. Config reference
 
@@ -69,7 +74,9 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `gate.external_policy_engine` | No (false) | Whether an external policy engine takes part; if not, POL-2's tests are skipped |
 | `gate.audit_store` | No | `chained` (the suite checks the chain) or `append_only` (the assessor checks the store) (AUD-4) |
 | `gate.rate_limits.ticket_creation_per_minute`, `gate.rate_limits.approval_attempts_per_minute` | No | Your limits, so the suite knows when to expect `rate_limited` (CORE-15) |
-| `hooks.*` | Yes (four paths) | The test-mode hooks above |
+| `hooks.test_key_env` | Yes | The environment variable holding the `HGK-Test-Key` value |
+| `hooks.enrolment_code`, `hooks.policy_export`, `hooks.audit_export`, `hooks.notification_log` | Yes | The test-mode hooks above |
+| `hooks.inject` | No | The failure-injection hook; without it, the CORE-3, AUD-5 and POL-2 tests are skipped |
 | `hooks.ticket_lifetime_seconds` | No | Your test mode's shortened ticket lifetime |
 | `gated_actions[]` | Yes (at least one) | `name`, `method`, `path`, and optionally `resource_id`, `body`, `critical` |
 

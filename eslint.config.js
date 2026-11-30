@@ -1,10 +1,10 @@
-// Lint rules for the conformance suite: ESLint and typescript-eslint recommended,
-// with type information.
+// Lint rules for the TypeScript packages (conformance suite and broken-service):
+// ESLint and typescript-eslint recommended, with type information.
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules/"] },
+  { ignores: ["**/node_modules/"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
@@ -12,6 +12,6 @@ export default tseslint.config(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
-  // Plain JavaScript config files aren't in the TypeScript project.
+  // Plain JavaScript config files aren't in a TypeScript project.
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
 );

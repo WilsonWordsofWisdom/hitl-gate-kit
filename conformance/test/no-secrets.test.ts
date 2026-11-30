@@ -15,6 +15,7 @@ const SECRETS = {
   HGK_PRIMARY_PASSWORD: "pw-a-Zk81vT",
   HGK_SECONDARY_USERNAME: "user-b-4Hn9",
   HGK_SECONDARY_PASSWORD: "pw-b-Mq63wR",
+  HGK_TEST_KEY: "test-key-Wp47sL",
 };
 const IN_CONFIG = "pw-in-config-Yd52"; // a credential wrongly written into the config
 

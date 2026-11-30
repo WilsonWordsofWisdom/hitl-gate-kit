@@ -12,6 +12,7 @@ const ENV = [
   "HGK_PRIMARY_PASSWORD",
   "HGK_SECONDARY_USERNAME",
   "HGK_SECONDARY_PASSWORD",
+  "HGK_TEST_KEY",
 ];
 
 function writeConfig(text: string) {

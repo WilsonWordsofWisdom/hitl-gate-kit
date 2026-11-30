@@ -19,6 +19,20 @@ tags:
   - name: Gated action
   - name: Ticket status
   - name: Approval
+  - name: Test-mode hooks
+    description: |
+      Endpoints a service exposes in its test environment only, so the conformance suite can
+      check requirements that can't be observed from outside. Rules for every hook:
+
+      - They exist only when the service runs in test mode. A service MUST refuse to start in
+        test mode when it is marked as production, and MUST NOT be able to turn test mode on
+        from a request.
+      - Every call carries the `HGK-Test-Key` header, compared in constant time with a key set in
+        the service's environment. A missing or wrong key, or test mode being off, gives the same
+        `404`, so the hooks can't be discovered.
+      - Hooks read state or inject failures. They never approve, redeem or change a ticket, and
+        never sign anyone in.
+      - Hook calls are not audit events and don't count towards rate limits.
 paths:
   /{gated_action_path}:
     post:
@@ -173,7 +187,179 @@ paths:
           description: Unknown ticket, or not the signed-in account holder's.
         "409":
           description: The ticket is no longer pending.
+  /hgk-test/enrolment-code:
+    post:
+      tags: [Test-mode hooks]
+      operationId: hookEnrolmentCode
+      summary: Issue a one-time enrolment code for a test account (APR-5), as an administrator would.
+      security: [{ testKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username]
+              properties:
+                username: { type: string }
+      responses:
+        "200":
+          description: The code, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expires_at]
+                properties:
+                  code: { type: string }
+                  expires_at: { $ref: "common.schema.json#/$defs/dateTime" }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+  /hgk-test/policy:
+    get:
+      tags: [Test-mode hooks]
+      operationId: hookPolicyExport
+      summary: The policy the service loaded at start-up, as JSON (POL-1).
+      security: [{ testKey: [] }]
+      responses:
+        "200":
+          description: The loaded policy.
+          content:
+            application/json:
+              schema:
+                $ref: "policy.schema.json"
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+  /hgk-test/audit:
+    get:
+      tags: [Test-mode hooks]
+      operationId: hookAuditExport
+      summary: Audit records as written, oldest first (HGK-Audit).
+      security: [{ testKey: [] }]
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Only records with a higher `seq`.
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Records, each with its position in the log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "audit-record.schema.json"
+                        - type: object
+                          required: [seq]
+                          properties:
+                            seq: { type: integer, minimum: 1 }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+  /hgk-test/notifications:
+    get:
+      tags: [Test-mode hooks]
+      operationId: hookNotificationLog
+      summary: Notices sent to a test account on any channel, oldest first (APR-9).
+      security: [{ testKey: [] }]
+      parameters:
+        - name: username
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The notices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                      required: [ts, channel, kind, text]
+                      properties:
+                        ts: { $ref: "common.schema.json#/$defs/dateTime" }
+                        channel: { type: string, description: "For example email, sms, in_app." }
+                        kind: { enum: [credential_added, credential_removed, recovery_changed] }
+                        text: { type: string }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+  /hgk-test/inject:
+    get:
+      tags: [Test-mode hooks]
+      operationId: hookInjectRead
+      summary: The failures currently injected.
+      security: [{ testKey: [] }]
+      responses:
+        "200":
+          description: Active injections.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Injection" }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+    post:
+      tags: [Test-mode hooks]
+      operationId: hookInjectSet
+      summary: Turn failures on or off. Fields left out keep their current value.
+      security: [{ testKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Injection" }
+      responses:
+        "200":
+          description: Active injections after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Injection" }
+        "404":
+          $ref: "#/components/responses/HookNotFound"
+    delete:
+      tags: [Test-mode hooks]
+      operationId: hookInjectReset
+      summary: Turn every injected failure off.
+      security: [{ testKey: [] }]
+      responses:
+        "204":
+          description: Reset.
+        "404":
+          $ref: "#/components/responses/HookNotFound"
 components:
+  securitySchemes:
+    testKey:
+      type: apiKey
+      in: header
+      name: HGK-Test-Key
+      description: Test-mode hooks only. Compared in constant time; a wrong key gives 404.
+  schemas:
+    Injection:
+      type: object
+      additionalProperties: false
+      properties:
+        decision_error:
+          type: boolean
+          description: Every decision fails as if the policy or classifier errored (CORE-3).
+        audit_failure:
+          type: boolean
+          description: Every audit write fails (AUD-5).
+        policy_engine:
+          description: Answer of the external policy-engine stub (POL-2); null for no engine.
+          anyOf:
+            - enum: [allow, gate, deny, error, timeout]
+            - type: "null"
   parameters:
     HitlTicket:
       name: HITL-Ticket
@@ -208,6 +394,8 @@ components:
         type: string
         pattern: '^Bearer error="insufficient_user_authentication"'
   responses:
+    HookNotFound:
+      description: Test mode off, or the HGK-Test-Key header missing or wrong. All look the same.
     Gated:
       description: The gated response, where the deployment uses 401 or 202 instead of 403.
       headers:
