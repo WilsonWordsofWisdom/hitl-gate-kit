@@ -59,6 +59,10 @@ jobs:
           node-version-file: .nvmrc
       - name: Install (lockfile only; install scripts off in .npmrc)
         run: npm ci
+      - name: Install the browser for the webauthn-virtual driver
+        # Downloads Playwright's pinned Chromium build from its CDN, plus the system
+        # libraries it needs (apt). The integration tests fail, not skip, without it.
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Format
         run: npm run format:check
       - name: Lint

@@ -16,3 +16,4 @@ All notable changes to the HITL Gate Kit are recorded here. The format follows [
 - `examples/broken-service`, part 1: a small HGK gate with 25 of its 53 fault switches, and the test-mode hooks contract (`schemas/openapi.yaml`).
 - `examples/broken-service`, part 2: the approval page, passkey approval and enrolment, and gated credential management (44 of 53 fault switches).
 - `examples/broken-service`, part 3: actor evidence, observe mode, a policy-engine stub and bearer tokens; all 53 fault switches built.
+- Conformance suite: the test runner, the `webauthn-virtual` and `manual` approver drivers, the first tests, and a reset hook for repeatable runs.

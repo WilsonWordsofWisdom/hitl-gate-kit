@@ -28,7 +28,14 @@ export interface HgkConfig {
   target: { base_url: string; environment: "test" | "staging" | "production" };
   sign_in: { path: string; username_field: string; password_field: string };
   accounts: { primary: Account; secondary: Account };
-  approver: { driver: "webauthn-virtual" | "manual" };
+  approver: {
+    driver: "webauthn-virtual" | "manual";
+    register_options?: string;
+    register_verify?: string;
+    approve_button?: string;
+    decline_button?: string;
+    manual_timeout_seconds?: number;
+  };
   gate: {
     status?: 403 | 401 | 202;
     observe_mode?: boolean;
@@ -43,6 +50,7 @@ export interface HgkConfig {
     audit_export: string;
     notification_log: string;
     inject?: string;
+    reset?: string;
     ticket_lifetime_seconds?: number;
   };
   gated_actions: GatedAction[];

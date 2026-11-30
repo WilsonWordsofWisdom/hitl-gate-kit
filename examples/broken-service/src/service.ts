@@ -356,6 +356,8 @@ export function createService(o: ServiceOptions) {
       },
     ].map((i): [string, Invoice] => [i.id, { ...i, status: "unpaid", payments: 0, version: 1 }]),
   );
+  // The starting state, which the reset hook restores for a test account.
+  const seedInvoices = new Map([...invoices].map(([id, inv]) => [id, { ...inv }]));
 
   audit.write({ event: "policy_loaded", outcome: "executed", policy_version: o.policy.version });
   if (observe.on) {
@@ -1522,6 +1524,23 @@ export function createService(o: ServiceOptions) {
         },
         {},
       ];
+    }
+    if (p === "/hgk-test/reset" && req.method === "POST") {
+      // Returns a test account and its test data to their starting state, so the suite can
+      // run again; audit records are kept (AUD-4).
+      const body = await jsonBody(req);
+      const user = users.find((u) => u.username === body.username);
+      if (!user) throw new HttpError(404, { error: "not_found" });
+      for (const c of userCredentials(user.id)) credentials.delete(c.id);
+      for (const [id, t] of tickets) if (t.userId === user.id) tickets.delete(id);
+      for (const key of counters.keys()) if (key.endsWith(`:${user.id}`)) counters.delete(key);
+      declinedUntil.delete(user.id);
+      notifications.delete(user.id);
+      for (const [id, seed] of seedInvoices)
+        if (seed.owner === user.id) invoices.set(id, { ...seed });
+      const acct = accounts.get(user.id);
+      if (acct) acct.recoveryEmail = `recovery-${user.id}@example.test`;
+      return [204, null, {}];
     }
     if (p === "/hgk-test/inject") {
       if (req.method === "GET") return [200, injectState(), {}];

@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format, its checks and the production guard. **Coming:** the test runner, approver drivers, test catalogue, reports and Docker image. This page says which parts are not ready yet.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the first three tests. **Coming:** the full test catalogue (about 30 tests), the reports and the Docker image. Until the catalogue is complete, no level can be met.
 
 ## Adopting the suite
 
@@ -49,6 +49,7 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `policy_export` | Read the policy the service loaded (POL-1) |
 | `audit_export` | Read audit records as written (HGK-Audit) |
 | `notification_log` | Read notices sent to the test accounts, such as passkey changes (APR-9) |
+| `reset` (optional, recommended) | Return a test account and its test data to their starting state before a run, so the suite can run again against the same environment. Without it, reset or redeploy the test environment between runs |
 | `inject` (optional) | Turn failures on and off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped |
 | `ticket_lifetime_seconds` | Not a path: the shortened ticket lifetime your test mode uses, so expiry is tested in seconds (CORE-7) |
 
@@ -68,7 +69,10 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `sign_in.path` | Yes | Where the sign-in form posts |
 | `sign_in.username_field`, `sign_in.password_field` | Yes | The form's field names |
 | `accounts.primary`, `accounts.secondary` | Yes | Each names two environment variables: `username_env` and `password_env` |
-| `approver.driver` | Yes | `webauthn-virtual` or `manual` |
+| `approver.driver` | Yes | `webauthn-virtual` (a browser with a virtual authenticator approves on your real approval page) or `manual` (the suite prints each approval link and waits for a person) |
+| `approver.register_options`, `approver.register_verify` | No (`/webauthn/register/options`, `/webauthn/register/verify`) | Where the driver enrols each run's test passkeys; contract in `schemas/openapi.yaml`, tag Approval |
+| `approver.approve_button`, `approver.decline_button` | No (`#approve`, `#decline`) | CSS selectors of your approval page's buttons |
+| `approver.manual_timeout_seconds` | No (300) | How long the manual driver waits for a person |
 | `gate.status` | No (403) | The status of your gated response: `403`, `401` or `202` |
 | `gate.observe_mode` | No (false) | Whether your service supports observe mode; if not, its tests are skipped (CORE-16) |
 | `gate.external_policy_engine` | No (false) | Whether an external policy engine takes part; if not, POL-2's tests are skipped |
@@ -77,6 +81,7 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `hooks.test_key_env` | Yes | The environment variable holding the `HGK-Test-Key` value |
 | `hooks.enrolment_code`, `hooks.policy_export`, `hooks.audit_export`, `hooks.notification_log` | Yes | The test-mode hooks above |
 | `hooks.inject` | No | The failure-injection hook; without it, the CORE-3, AUD-5 and POL-2 tests are skipped |
+| `hooks.reset` | No (recommended) | The reset hook; without it, only the first run against an environment can enrol its test passkeys |
 | `hooks.ticket_lifetime_seconds` | No | Your test mode's shortened ticket lifetime |
 | `gated_actions[]` | Yes (at least one) | `name`, `method`, `path`, and optionally `resource_id`, `body`, `critical` |
 
@@ -92,7 +97,22 @@ Each problem is reported with its field, for example `approver.driver: must be o
 
 ### 7. Run the suite
 
-Not yet available: the runner arrives in K3. It will run from a Docker image with only your config mounted, and produce JUnit, JSON and HTML reports.
+```sh
+node src/cli.ts run --config hgk.config.yaml --require-level 1
+```
+
+The suite signs in both test accounts, resets them (if `hooks.reset` is set), enrols a passkey for each through your registration endpoints, then runs each test and prints one line per test with its requirement IDs, and a verdict:
+
+```text
+✓ PASS  tickets.single-use-concurrent  [CORE-9]
+HGK Level 1: FAIL (23 not passed yet) · Level 2: FAIL (37 not passed yet) · 3 pass, 0 fail, 0 skip
+```
+
+A level is met only when every requirement it needs has passed; untested requirements count against it, so no level can be met until the catalogue is complete (K3-d).
+
+Exit codes: 0 the required level is met (without `--require-level`: no test failed); 1 not met, or a test failed; 2 usage error; 3 the run could not start (target unreachable, sign-in, hooks or enrolment failed), with the reason printed.
+
+**Browser:** the `webauthn-virtual` driver uses Playwright's Chromium. Install it once with `npx playwright install --only-shell chromium`, or set `HGK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome. The Docker image (K3) will include it.
 
 ## Develop
 

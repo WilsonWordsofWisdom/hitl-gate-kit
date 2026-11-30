@@ -294,3 +294,15 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **The policy engine** is a stub driven by the inject hook: its answer can only make a decision stricter, and `error` or `timeout` fails closed (gate, or deny for a critical action).
 - **Tokens:** `POST /oauth/token` issues an opaque bearer token with an audience; a token for another audience is refused; the requester is the OAuth client plus user. Tokens can't approve or enrol passkeys, which need a browser session.
 - **Audit retention (AUD-6):** broken-service keeps records in memory only; its README says so, as the requirement asks a deployment to document retention.
+
+## 2026-11-30: The test runner and approver drivers (K3-c)
+
+**Delivered:** the conformance runner (`node src/cli.ts run`), the `webauthn-virtual` and `manual` approver drivers, the first three catalogue tests (CORE-1, CORE-9, CORE-12), and level reporting. An integration test runs the suite with a real browser against `broken-service`: every test passes with no faults on, `allow_reuse` and `wrong_response_shape` are each caught by their test, and a second run against the same service passes.
+
+**Choices (open to owner review):**
+
+- **Playwright 1.65.1** (`playwright` library, not its test runner; Apache-2.0; Microsoft; checked on npm). CI downloads its pinned Chromium build with `npx playwright install --with-deps --only-shell chromium`; the integration tests fail rather than skip in CI when no browser is present. Locally, `HGK_BROWSER_CHANNEL=chrome` uses an installed Chrome (the browser download failed TLS verification in the build environment, which was not bypassed).
+- **The driver enrols through the service's own registration endpoints** from inside the page, so the browser's real WebAuthn runs; their request and response contract is added to `schemas/openapi.yaml` (tag Approval). The approval page's buttons are found by configurable CSS selectors. New optional config fields: `approver.register_options`, `register_verify`, `approve_button`, `decline_button`, `manual_timeout_seconds`.
+- **Reset hook (owner decision):** a second run failed because each run's virtual authenticator needs a fresh first passkey and the accounts still held the last run's (APR-5 rightly blocks re-enrolling). `POST /hgk-test/reset` returns a test account and its test data to their starting state (passkeys, tickets, cool-downs, rate counters, notices, and the data the gated actions use); audit records are kept (AUD-4). The hooks rule now reads "read state, inject failures, or reset a test account". The config field `hooks.reset` is optional but recommended.
+- **Levels:** a requirement passes if any of its tests passes and none fails; a level is met only if all its requirements pass. Untested requirements block a level, so no level can be met until the catalogue is complete (K3-d).
+- **Exit codes:** 0 met (or, without `--require-level`, no test failed), 1 not met or a test failed, 2 usage, 3 could not start.
