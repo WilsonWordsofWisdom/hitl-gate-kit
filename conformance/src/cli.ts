@@ -59,7 +59,7 @@ export async function main(argv: string[]): Promise<number> {
     const missing = missingEnv(config);
     if (missing.length > 0) {
       console.error(
-        `Config is valid, but these environment variables aren't set: ${missing.join(", ")}`,
+        `Config is valid, but the environment variables these fields name aren't set: ${missing.join(", ")}`,
       );
       return 1;
     }

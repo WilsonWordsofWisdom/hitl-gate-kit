@@ -69,12 +69,12 @@ describe("parseConfig", () => {
 });
 
 describe("missingEnv", () => {
-  it("names the unset variables, never values", () => {
+  it("names the config fields whose variable is unset, never values", () => {
     const config = parseConfig(sample);
     expect(missingEnv(config, { HGK_PRIMARY_USERNAME: "a", HGK_PRIMARY_PASSWORD: "b" })).toEqual([
-      "HGK_SECONDARY_USERNAME",
-      "HGK_SECONDARY_PASSWORD",
-      "HGK_TEST_KEY",
+      "accounts.secondary.username_env",
+      "accounts.secondary.password_env",
+      "hooks.test_key_env",
     ]);
   });
 });

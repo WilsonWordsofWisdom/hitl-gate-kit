@@ -1,7 +1,6 @@
 // The suite end to end against broken-service, with the real webauthn-virtual driver:
 // a browser with a virtual authenticator enrols passkeys and clicks the approval page.
 // With every fault off the tests pass; a fault makes its matching test fail.
-import { existsSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
@@ -20,7 +19,14 @@ const ENV = {
 };
 
 // A browser: Playwright's own (CI installs it) or an installed one via HGK_BROWSER_CHANNEL.
-const haveBrowser = !!process.env.HGK_BROWSER_CHANNEL || existsSync(chromium.executablePath());
+// Launching is the only reliable check: `--only-shell` installs a headless build at
+// a different path from the one chromium.executablePath() names.
+const haveBrowser =
+  !!process.env.HGK_BROWSER_CHANNEL ||
+  (await chromium.launch().then(
+    (b) => b.close().then(() => true),
+    () => false,
+  ));
 // In CI a missing browser is a failure, not a reason to skip: these tests are the proof.
 if (process.env.CI === "true" && !haveBrowser) {
   throw new Error(

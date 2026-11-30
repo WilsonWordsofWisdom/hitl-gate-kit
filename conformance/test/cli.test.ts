@@ -54,7 +54,7 @@ describe("check-config", () => {
   it("exits 1 naming unset variables", async () => {
     vi.stubEnv("HGK_SECONDARY_PASSWORD", "");
     expect(await main(["check-config", "--config", writeConfig(sample)])).toBe(1);
-    expect(errors.join()).toMatch(/HGK_SECONDARY_PASSWORD/);
+    expect(errors.join()).toMatch(/accounts\.secondary\.password_env/);
   });
 
   it("exits 1 for a missing file", async () => {

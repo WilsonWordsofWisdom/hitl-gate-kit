@@ -54,7 +54,10 @@ export async function runSuite(
   const env = o.env ?? process.env;
   const missing = missingEnv(config, env);
   if (missing.length > 0)
-    return { started: false, error: `Environment variables not set: ${missing.join(", ")}` };
+    return {
+      started: false,
+      error: `The environment variables these config fields name aren't set: ${missing.join(", ")}`,
+    };
   const account = (name: "primary" | "secondary"): AccountCredentials => ({
     name,
     username: env[config.accounts[name].username_env] ?? "",
