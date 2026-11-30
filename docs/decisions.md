@@ -218,8 +218,9 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 
 | Difference | Risk | Decision (owner) |
 |---|---|---|
-| `NaN` and `Infinity` serialise as `null` instead of being refused | **Real:** `JSON.parse("1e999")` is `Infinity`, so a request with `"amount": 1e999` hashes the same as one with `"amount": null`, defeating the payload binding (CORE-5) | **Fix:** refuse non-finite numbers; the gate refuses the request, as CORE-5 already requires for input that can't be canonicalised |
+| `NaN` and `Infinity` serialise as `null` instead of being refused | **For the kit: real.** `JSON.parse("1e999")` is `Infinity`, so an implementation that hashes the canonical form but hands the parsed value to its service would let `"amount": 1e999` pass as an approval of `"amount": null` (CORE-5). **In the prototype: no bypass**, because its body reader turns every non-string JSON value into a string first, so `1e999` reaches both the hash and the service as `"null"` and the action that runs is the one approved (corrected 2026-11-29) | **Fix:** refuse non-finite numbers in `canonicalJson`; the gate refuses the request, as CORE-5 already requires for input that can't be canonicalised |
 | Lone surrogates, in strings and member names, are escaped instead of refused | Low: no collision, but the hash differs from other RFC 8785 implementations | **Fix:** refuse them, matching RFC 8785 and I-JSON |
 
 **How:** the fix goes in its own prototype pull request with tests; the four tests marked `it.fails` in pull request #18 then fail until their markers are removed, so the fix can't land unnoticed.
 **Also noted for K4:** duplicate JSON member names are a parser-level gap, outside `canonicalJson`: `JSON.parse` keeps the last value, where CORE-5 requires refusing the request.
+**Also noted for K4 (owner decision):** the prototype's body reader (`readBody`) turns non-finite JSON numbers into the string `"null"` instead of refusing the request. It isn't a binding bypass, since the service receives the same value that was hashed, but CORE-5 expects such input to be refused.
