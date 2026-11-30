@@ -1,5 +1,5 @@
-# Static analysis (implementation plan K1.5). Until the suite and SDK exist, this
-# scans the GitHub Actions workflows themselves; add javascript-typescript in K3.
+# Static analysis (implementation plan K1.5, K3): the GitHub Actions workflows and
+# the TypeScript conformance suite.
 # Security-critical file: changes need the maintainer's review (CODEOWNERS).
 name: CodeQL
 
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions]
+        language: [actions, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,6 +32,7 @@ jobs:
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
+          build-mode: none # neither language needs a build
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

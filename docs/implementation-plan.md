@@ -51,12 +51,12 @@
 
 **Repo:** Kit · **Effort:** 1½-2 weeks
 
-1. Runner (TypeScript + Playwright) and the `hgk.config.yaml` format with a JSON Schema and a sample config. → verify: an invalid config fails with a clear message.
+1. Runner (TypeScript + Playwright) and the `hgk.config.yaml` format with a JSON Schema and a sample config. → verify: an invalid config fails with a clear message. **Config format, schema, loader and sample done (2026-11-30, K3-a); the runner follows.**
 2. Approver drivers: `webauthn-virtual` and `manual`; `oidc-mock` as a stretch, with throwaway keys generated at start-up. → verify: each driver approves a ticket on `broken-service` with no faults switched on.
 3. Test catalogue (about 30 tests) in the groups in [architecture.md](architecture.md) section 8, each tagged with requirement IDs. → verify: every Level 1 and Level 2 requirement has at least one test.
-4. Production guard: refuse a base URL marked as production without an explicit override. → verify: unit test.
+4. Production guard: refuse a base URL marked as production without an explicit override. → verify: unit test. **Done (2026-11-30, K3-a).**
 5. Reporters: JUnit XML, JSON, self-contained HTML (from the signed-off mockup); `--require-level` exit code. → verify: report renders for pass, fail, skip and could-not-start runs.
-6. `examples/broken-service` with one switch per fault (allow reuse, skip the payload check, skip the state check, accept any account's approval, build URLs from the request, no expiry, no rate limit, observe with no end time…). → verify: **every switch makes its matching test fail**; with no switches the service passes Level 2.
+6. `examples/broken-service` with one switch per fault (allow reuse, skip the payload check, skip the state check, accept any account's approval, build URLs from the request, no expiry, no rate limit, observe with no end time…). Alongside it, the **test-mode hooks contract** (requests, responses, and how hooks stay off in production, including the failure-injection hooks for CORE-3, POL-2 and AUD-5) in `schemas/openapi.yaml`, with `broken-service` as the reference implementation adopters can copy (decision 2026-11-30). → verify: **every switch makes its matching test fail**; with no switches the service passes Level 2.
 7. Dockerfile and image. → verify: the suite runs from the image with only a config file mounted.
 8. CI: conformance self-test against `broken-service` on every pull request. → verify: CI fails if any fault goes undetected.
 

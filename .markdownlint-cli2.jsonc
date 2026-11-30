@@ -7,5 +7,5 @@
     // Table pipe spacing is cosmetic; enforcing it would reformat every table.
     "MD060": false
   },
-  "ignores": ["node_modules/**"]
+  "ignores": ["**/node_modules/**"]
 }

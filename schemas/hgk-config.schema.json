@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HGK conformance configuration",
+  "description": "hgk.config.yaml: tells the conformance suite how to reach and drive a target service in its test environment (implementation plan K3 step 1). Credentials are never written here: accounts name the environment variables that hold them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "target", "sign_in", "accounts", "approver", "gate", "hooks", "gated_actions"],
+  "properties": {
+    "version": { "const": 1 },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_url", "environment"],
+      "properties": {
+        "base_url": {
+          "description": "The service's origin only (scheme, host, optional port): no path, and no user name or password. https, or http for localhost.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://[^/?#@]+$"
+        },
+        "environment": {
+          "description": "The suite refuses production unless run with --allow-production (K3 step 4).",
+          "enum": ["test", "staging", "production"]
+        }
+      }
+    },
+    "sign_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "username_field", "password_field"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "username_field": { "type": "string", "minLength": 1 },
+        "password_field": { "type": "string", "minLength": 1 }
+      }
+    },
+    "accounts": {
+      "description": "Two test accounts: the suite checks that one can't act on, view or approve the other's tickets.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "secondary"],
+      "properties": {
+        "primary": { "$ref": "#/$defs/account" },
+        "secondary": { "$ref": "#/$defs/account" }
+      }
+    },
+    "approver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver"],
+      "properties": {
+        "driver": { "enum": ["webauthn-virtual", "manual"] }
+      }
+    },
+    "gate": {
+      "description": "Deployment choices the specification allows; the suite tests against what is declared.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": { "description": "Status of the gated response (HGK-Core 5.1).", "enum": [403, 401, 202], "default": 403 },
+        "observe_mode": { "description": "Whether the service supports observe mode (CORE-16).", "type": "boolean", "default": false },
+        "external_policy_engine": { "description": "Whether an external policy engine takes part (POL-2).", "type": "boolean", "default": false },
+        "audit_store": { "description": "How audit records are tamper-evident (AUD-4).", "enum": ["chained", "append_only"] },
+        "rate_limits": {
+          "description": "The deployment's limits (CORE-15), so the suite knows when to expect rate_limited.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ticket_creation_per_minute": { "type": "integer", "minimum": 1 },
+            "approval_attempts_per_minute": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "hooks": {
+      "description": "Test-mode hooks the service exposes in its test environment only (architecture section 8). Paths on the target's origin.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enrolment_code", "policy_export", "audit_export", "notification_log"],
+      "properties": {
+        "enrolment_code": { "$ref": "#/$defs/path", "description": "Issues a one-time enrolment code for a test account (APR-5)." },
+        "policy_export": { "$ref": "#/$defs/path", "description": "Returns the loaded policy (POL-1)." },
+        "audit_export": { "$ref": "#/$defs/path", "description": "Returns audit records as written (HGK-Audit)." },
+        "notification_log": { "$ref": "#/$defs/path", "description": "Returns notices sent to test accounts (APR-9)." },
+        "ticket_lifetime_seconds": { "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.", "type": "integer", "minimum": 1, "maximum": 600 }
+      }
+    },
+    "gated_actions": {
+      "description": "The service's own actions, mapped onto the same tests. At least one; one marked critical is needed for the critical-action tests.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/gatedAction" }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "pattern": "^/[^\\s]*$" },
+    "envName": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["username_env", "password_env"],
+      "properties": {
+        "username_env": { "$ref": "#/$defs/envName" },
+        "password_env": { "$ref": "#/$defs/envName" }
+      }
+    },
+    "gatedAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "method", "path"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/actionName" },
+        "method": { "enum": ["POST", "PUT", "PATCH", "DELETE"] },
+        "path": {
+          "description": "Route on the target; {resource_id} is replaced with resource_id.",
+          "$ref": "#/$defs/path"
+        },
+        "resource_id": { "type": "string" },
+        "body": { "type": "object", "description": "JSON body to send." },
+        "critical": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}
