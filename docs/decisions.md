@@ -341,3 +341,16 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **Black-box limits, stated in the tests:** CORE-17 (atomic consume) is checked by 20 concurrent retries and the ticket ending `consumed`; the full check is `broken-service`'s `execute_outside_consume` switch. CORE-6 (entropy) checks that ticket IDs differ in at least 22 base64url characters (132 bits), not true randomness. CORE-7 waits for expiry only when `hooks.ticket_lifetime_seconds` is 60 or less. ACT-1 reads the class from the audit export.
 - **`broken-service`:** RFC 8693 token exchange on its token endpoint (delegated tokens carry `act`; their requester includes the actor) and the `ignore_actor_in_requester` switch, now built (54 switches).
 - **Fault checks pass if any listed test fails.** A stricter one-test-per-switch check, and running every switch in CI, come with the CI self-test (K3-f).
+
+## 2026-12-01: Test catalogue, part 2: the approver (K3-d2)
+
+**Delivered:** 22 conformance tests covering APR-1 to APR-5, APR-9 to APR-12 and CORE-8 (the state machine), tagged as `spec/index.md` lists them. Against `broken-service` with no faults, all 56 tests pass and none skips; 38 fault switches are now caught, including all 15 approver switches.
+
+**Choices (open to owner review):**
+
+- **A lab in the `webauthn-virtual` driver.** The approver tests have to send what a conforming approval page never would: one ticket's assertion to another ticket, an assertion without user verification, a used challenge, no CSRF token. The driver gains low-level steps (open a page, read its CSRF token, post to an endpoint, make an assertion or a registration) that run in the browser on the target's origin, with its real cookies and WebAuthn. The suite stays black-box: it only uses the service's own pages and endpoints. With the `manual` driver these tests are skipped.
+- **New optional config inputs:** `approver.endpoints` (the approval endpoints, with defaults matching the OpenAPI contract), `approver.credential_add` (the gated route for adding a passkey, with `{challenge_id}` and `{registration}` placeholders), and `gated_actions[].profiles` (APR-11).
+- **Unverified assertions.** The lab asks for user verification as "preferred", and as "discouraged" only when a test wants an unverified assertion: with "preferred", Chrome refuses outright when verification fails, so the server never sees the assertion it must refuse.
+- **Lab passkeys aren't discoverable.** An authenticator keeps one discoverable passkey per site and user, so a second discoverable passkey would replace the account's first. The lab registers second passkeys as non-discoverable to keep both.
+- **Black-box limits, stated in the tests:** APR-2's "another account" check reads the CSRF token from the primary's ticket page as the secondary account, which a conforming gate hides; the full check is the `any_account_approval` switch. APR-10's hidden-ticket check compares the status for another account's ticket with an unknown ticket's.
+- **`broken-service`:** the `token_can_approve` switch (APR-12), now built (55 switches); the two ACT-4 switches follow with the Level 2 tests (K3-d3).

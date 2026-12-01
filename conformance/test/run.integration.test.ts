@@ -107,7 +107,9 @@ sign_in: { path: /login, username_field: email, password_field: password }
 accounts:
   primary: { username_env: HGK_PRIMARY_USERNAME, password_env: HGK_PRIMARY_PASSWORD }
   secondary: { username_env: HGK_SECONDARY_USERNAME, password_env: HGK_SECONDARY_PASSWORD }
-approver: { driver: webauthn-virtual }
+approver:
+  driver: webauthn-virtual
+  credential_add: { method: POST, path: /api/account/credentials, body: { challenge_id: "{challenge_id}", response: "{registration}" } }
 gate: { external_policy_engine: true }
 hooks:
   test_key_env: HGK_TEST_KEY
@@ -134,6 +136,12 @@ gated_actions:
     alternate_paths:
       - { method: POST, path: "/api/v2/invoices/{resource_id}/pay", body: { amount: "1250.00", currency: GBP } }
     state_change: { method: POST, path: "/api/invoices/{resource_id}/edit", body: { payee: "{marker}" } }
+  - name: write_off_invoice
+    method: POST
+    path: "/api/invoices/{resource_id}/write-off"
+    resource_id: INV-1003
+    body: {}
+    profiles: [oidc]
 `);
   const run = async (catalogue?: TestCase[]) => {
     const result = await runSuite(config, { env, ...(catalogue ? { catalogue } : {}) });
@@ -169,13 +177,13 @@ function faultsToTests(): Map<string, Set<string>> {
 }
 
 const built = new Set(CATALOGUE.map((t) => t.id));
-// Faults every one of whose tests exists in the catalogue so far (the rest arrive in K3-d2, K3-d3).
+// Faults every one of whose tests exists in the catalogue so far (the rest arrive in K3-d3).
 const checkable = [...faultsToTests()].filter(
   ([f, tests]) => f in FAULTS && [...tests].every((t) => built.has(t)),
 ) as [Fault, Set<string>][];
 
 describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
-  it("passes every test with no faults on, skipping none", { timeout: 120_000 }, async () => {
+  it("passes every test with no faults on, skipping none", { timeout: 300_000 }, async () => {
     const r = await runAgainst([]);
     expect(
       r.tests.filter((t) => t.status !== "pass").map((t) => [t.id, t.status, t.reason]),
@@ -200,7 +208,7 @@ describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
   );
 
   it("checks every fault switch whose tests exist", () => {
-    expect(checkable.length).toBeGreaterThanOrEqual(20);
+    expect(checkable.length).toBeGreaterThanOrEqual(38);
   });
 
   for (const [fault, tests] of checkable) {

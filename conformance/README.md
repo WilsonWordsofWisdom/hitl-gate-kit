@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the Level 1 tests for the gate, tickets, responses, policy and actor class (34 tests). **Coming:** the approver tests (K3-d2), the Level 2 tests (K3-d3), the reports and the Docker image. Until the catalogue is complete, no level can be met.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, the Level 1 tests for the gate, tickets, responses, policy and actor class (34 tests), and the approver tests (22 tests). **Coming:** the Level 2 tests (K3-d3), the reports and the Docker image. Until the catalogue is complete, no level can be met.
 
 ## Adopting the suite
 
@@ -73,6 +73,8 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `approver.register_options`, `approver.register_verify` | No (`/webauthn/register/options`, `/webauthn/register/verify`) | Where the driver enrols each run's test passkeys; contract in `schemas/openapi.yaml`, tag Approval |
 | `approver.approve_button`, `approver.decline_button` | No (`#approve`, `#decline`) | CSS selectors of your approval page's buttons |
 | `approver.manual_timeout_seconds` | No (300) | How long the manual driver waits for a person |
+| `approver.endpoints.options`, `.approve`, `.decline` | No (`/approve/{ticket_id}/webauthn/options`, `/approve/{ticket_id}/approve`, `/approve/{ticket_id}/decline`) | Your approval page's endpoints, with `{ticket_id}`. The approver tests call them directly from the browser, on your origin, to send what your page itself wouldn't (another ticket's assertion, no user verification, no CSRF token) |
+| `approver.credential_add` | No | Your gated route for adding a passkey to a signed-in account (APR-9); in its body, `"{challenge_id}"` and `"{registration}"` are replaced with the registration challenge and the browser's registration response. Without it, the credential tests are skipped |
 | `gate.status` | No (403) | The status of your gated response: `403`, `401` or `202` |
 | `gate.observe_mode` | No (false) | Whether your service supports observe mode; if not, its tests are skipped (CORE-16) |
 | `gate.external_policy_engine` | No (false) | Whether an external policy engine takes part; if not, POL-2's tests are skipped |
@@ -85,6 +87,7 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `hooks.ticket_lifetime_seconds` | No | Your test mode's shortened ticket lifetime |
 | `gated_actions[]` | Yes (at least one) | `name`, `method`, `path`, and optionally `resource_id`, `body`, `critical` |
 | `gated_actions[].alternate_paths` | No | Other routes that perform the same action (another method, API version or client); each must be gated or refused (CORE-1). Without it, that test is skipped |
+| `gated_actions[].profiles` | No | The approval profiles your policy allows for the action (`webauthn`, `oidc`, `ciba`). List one action whose profiles exclude `webauthn`, and the suite checks a passkey can't approve it (APR-11) |
 | `gated_actions[].state_change` | No | An allowed request that changes the resource's stored state; `{marker}` in its body is replaced with text the suite then looks for in messages (CORE-11, CORE-14). Without it, those tests are skipped |
 | `unlisted_action` | No | A state-changing route your policy doesn't list, which must be denied (CORE-2) |
 | `tokens.valid_env`, `tokens.foreign_env`, `tokens.delegated_env`, `tokens.other_actor_env` | No | Environment variables holding bearer tokens for the primary account: one for this service, one for another service, and two RFC 8693 delegated tokens with different actors (CORE-10). Without them, those tests are skipped |

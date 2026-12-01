@@ -1381,6 +1381,15 @@ export function createService(o: ServiceOptions) {
   }
 
   async function approve(req: IncomingMessage, id: string): Promise<Result> {
+    // APR-12 fault: a bearer token (delegated authority) approves without a passkey.
+    const signedIn = requireSession(req);
+    if (signedIn.kind === "token" && faults.has("token_can_approve")) {
+      const t = approverTicket(signedIn, id);
+      if (t.state !== "pending")
+        throw new HttpError(409, { error: "not_pending", state: t.state }, pageHeaders());
+      t.state = "approved";
+      return [200, { state: "approved" }, pageHeaders()];
+    }
     const session = requireBrowserSession(req);
     checkCsrf(req, session);
     const t = approverTicket(session, id);

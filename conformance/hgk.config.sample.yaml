@@ -22,6 +22,10 @@ accounts: # two test accounts, to check one can't act on or approve the other's 
 
 approver:
   driver: webauthn-virtual # webauthn-virtual | manual
+  credential_add: # optional: your gated route for adding a passkey (APR-9)
+    method: POST
+    path: /api/account/credentials
+    body: { challenge_id: "{challenge_id}", response: "{registration}" }
 
 gate: # deployment choices the specification allows
   status: 403 # 403 | 401 | 202
@@ -65,3 +69,9 @@ gated_actions: # your own actions, mapped onto the same tests
       method: POST
       path: /api/invoices/{resource_id}/edit
       body: { payee: "{marker}" }
+  - name: write_off_invoice # optional: an action whose profiles exclude webauthn (APR-11)
+    method: POST
+    path: /api/invoices/{resource_id}/write-off
+    resource_id: INV-2043
+    body: {}
+    profiles: [oidc]

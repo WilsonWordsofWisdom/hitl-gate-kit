@@ -28,6 +28,7 @@ export interface GatedAction {
   body?: Record<string, unknown>;
   critical?: boolean;
   alternate_paths?: RequestSpec[];
+  profiles?: ("webauthn" | "oidc" | "ciba")[];
   state_change?: RequestSpec;
 }
 
@@ -43,6 +44,8 @@ export interface HgkConfig {
     approve_button?: string;
     decline_button?: string;
     manual_timeout_seconds?: number;
+    endpoints?: { options?: string; approve?: string; decline?: string };
+    credential_add?: RequestSpec;
   };
   gate: {
     status?: 403 | 401 | 202;
