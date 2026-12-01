@@ -3,14 +3,29 @@
 // The webauthn-virtual driver: a real browser (Playwright, Chromium) with a virtual
 // authenticator, driving the service's own registration endpoints and approval page.
 // One browser context per account, so each keeps its passkey and its own session.
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type CDPSession,
+  type Page,
+} from "playwright";
 import type { HgkConfig } from "../config/load.ts";
 import { Client } from "../runner/http.ts";
-import { DriverError, approverDefaults, type AccountCredentials, type Driver } from "./driver.ts";
+import {
+  DriverError,
+  approverDefaults,
+  type AccountCredentials,
+  type Driver,
+  type LabReply,
+  type WebAuthnLab,
+} from "./driver.ts";
 
 interface Seat {
   context: BrowserContext;
   page: Page;
+  cdp: CDPSession;
+  authenticatorId: string;
 }
 
 export class WebAuthnVirtualDriver implements Driver {
@@ -35,7 +50,7 @@ export class WebAuthnVirtualDriver implements Driver {
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send("WebAuthn.enable");
-    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
       options: {
         protocol: "ctap2",
         transport: "internal",
@@ -60,7 +75,7 @@ export class WebAuthnVirtualDriver implements Driver {
         url: this.config.target.base_url,
       })),
     );
-    const seat = { context, page };
+    const seat = { context, page, cdp, authenticatorId };
     this.seats.set(account.name, seat);
     return seat;
   }
@@ -162,6 +177,180 @@ export class WebAuthnVirtualDriver implements Driver {
       .catch(() => null);
     await target.click();
     await done;
+  }
+
+  /** Lower-level steps for the approver tests (HGK-Approver); see WebAuthnLab. */
+  readonly lab: WebAuthnLab = {
+    open: async (account, url) => {
+      const { page } = await this.seat(account);
+      const res = await page.goto(url);
+      return {
+        status: res?.status() ?? 0,
+        headers: (await res?.allHeaders()) ?? {},
+        html: await page.content(),
+      };
+    },
+    csrf: async (account, continueUrl) => {
+      const { page } = await this.seat(account);
+      await page.goto(continueUrl);
+      let token = "";
+      // Read the token from the page's own first POST, then stop that request.
+      await page.route("**/*", async (route) => {
+        const r = route.request();
+        if (r.method() === "POST" && !token) {
+          token = (await r.allHeaders())["x-csrf-token"] ?? "";
+          return route.abort();
+        }
+        return route.continue();
+      });
+      const button =
+        (await page.locator(this.d.approveButton).count()) > 0
+          ? this.d.approveButton
+          : this.d.declineButton;
+      if ((await page.locator(button).count()) > 0) {
+        await page.locator(button).click();
+        const deadline = Date.now() + 5_000;
+        while (!token && Date.now() < deadline) await page.waitForTimeout(50);
+      }
+      await page.unroute("**/*");
+      return token;
+    },
+    post: async (account, path, body, headers = {}) => {
+      const page = await this.onOrigin(account);
+      return page.evaluate(
+        async ({ path, body, headers }) => {
+          const r = await fetch(path, {
+            method: "POST",
+            headers: { "content-type": "application/json", ...headers },
+            body: JSON.stringify(body),
+          });
+          const text = await r.text();
+          let json: Record<string, unknown> | null = null;
+          try {
+            json = JSON.parse(text) as Record<string, unknown>;
+          } catch {
+            // not JSON
+          }
+          const reply: LabReply = { status: r.status, json };
+          return reply;
+        },
+        { path, body, headers },
+      );
+    },
+    assert: async (account, options, o = {}) => {
+      const seat = await this.seat(account);
+      const page = await this.onOrigin(account);
+      await seat.cdp.send("WebAuthn.setUserVerified", {
+        authenticatorId: seat.authenticatorId,
+        isUserVerified: o.userVerified ?? true,
+      });
+      try {
+        return await page.evaluate(
+          async ({ options, credentialId, userVerified }) => {
+            const b64 = (b: ArrayBuffer) =>
+              btoa(String.fromCharCode(...new Uint8Array(b)))
+                .replace(/\+/g, "-")
+                .replace(/\//g, "_")
+                .replace(/=+$/, "");
+            const unb64 = (s: string) =>
+              Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+                c.charCodeAt(0),
+              );
+            const opts = options as {
+              challenge: string;
+              allowCredentials?: { id: string; type: "public-key" }[];
+            } & Record<string, unknown>;
+            const allow = credentialId
+              ? [{ id: credentialId, type: "public-key" as const }]
+              : (opts.allowCredentials ?? []);
+            const cred = (await navigator.credentials.get({
+              publicKey: {
+                ...(opts as unknown as PublicKeyCredentialRequestOptions),
+                challenge: unb64(opts.challenge),
+                // Verified unless the test asks otherwise; "discouraged" gets an unverified
+                // assertion (UV flag clear) for the server to refuse, where "preferred" throws.
+                userVerification: userVerified ? "preferred" : "discouraged",
+                allowCredentials: allow.map((c) => ({ ...c, id: unb64(c.id) })),
+              },
+            })) as PublicKeyCredential;
+            const r = cred.response as AuthenticatorAssertionResponse;
+            return {
+              id: cred.id,
+              rawId: b64(cred.rawId),
+              type: cred.type,
+              authenticatorAttachment: cred.authenticatorAttachment,
+              clientExtensionResults: cred.getClientExtensionResults(),
+              response: {
+                clientDataJSON: b64(r.clientDataJSON),
+                authenticatorData: b64(r.authenticatorData),
+                signature: b64(r.signature),
+                ...(r.userHandle ? { userHandle: b64(r.userHandle) } : {}),
+              },
+            };
+          },
+          { options, credentialId: o.credentialId ?? null, userVerified: o.userVerified ?? true },
+        );
+      } finally {
+        await seat.cdp.send("WebAuthn.setUserVerified", {
+          authenticatorId: seat.authenticatorId,
+          isUserVerified: true,
+        });
+      }
+    },
+    register: async (account, options) => {
+      const page = await this.onOrigin(account);
+      return page.evaluate(async (options) => {
+        const b64 = (b: ArrayBuffer) =>
+          btoa(String.fromCharCode(...new Uint8Array(b)))
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+        const unb64 = (s: string) =>
+          Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        const o = options as {
+          challenge: string;
+          user: { id: string; name: string; displayName: string };
+          excludeCredentials?: { id: string; type: "public-key" }[];
+        } & Record<string, unknown>;
+        const cred = (await navigator.credentials.create({
+          publicKey: {
+            ...(o as unknown as PublicKeyCredentialCreationOptions),
+            challenge: unb64(o.challenge),
+            user: { ...o.user, id: unb64(o.user.id) },
+            // A second passkey on the same authenticator, for the APR-9 tests. Not
+            // discoverable: a discoverable one would replace the account's first passkey
+            // (one resident credential per site and user), leaving nothing to approve with.
+            excludeCredentials: [],
+            authenticatorSelection: { residentKey: "discouraged", userVerification: "required" },
+          },
+        })) as PublicKeyCredential;
+        const r = cred.response as AuthenticatorAttestationResponse;
+        return {
+          id: cred.id,
+          rawId: b64(cred.rawId),
+          type: cred.type,
+          authenticatorAttachment: cred.authenticatorAttachment,
+          clientExtensionResults: cred.getClientExtensionResults(),
+          response: {
+            clientDataJSON: b64(r.clientDataJSON),
+            attestationObject: b64(r.attestationObject),
+            transports: r.getTransports(),
+          },
+        };
+      }, options);
+    },
+  };
+
+  /** The account's page, on the target's origin (so fetch sends its cookies). */
+  private async onOrigin(account: AccountCredentials): Promise<Page> {
+    const { page } = await this.seat(account);
+    if (
+      new URL(page.url() === "about:blank" ? "http://x" : page.url()).origin !==
+      new URL(this.config.target.base_url).origin
+    ) {
+      await page.goto(new URL("/", this.config.target.base_url).toString());
+    }
+    return page;
   }
 
   async close() {

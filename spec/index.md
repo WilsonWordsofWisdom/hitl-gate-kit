@@ -66,7 +66,7 @@ Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profi
 | [APR-9](HGK-Approver.md#apr-9-credential-management-and-recovery-are-gated) | Approver | MUST; SHOULD (cooling-off) | 1 | SA-4 | `approver.credential-change-gated`, `approver.credential-notice`, `approver.cooling-off` | `credential_change_not_gated`, `no_credential_notice`, `no_cooling_off` |
 | [APR-10](HGK-Approver.md#apr-10-approval-page-hardening) | Approver | MUST | 1 | T8, SA-7, owner decision 2026-11-28 | `approver.page-headers`, `approver.csrf`, `approver.wrong-account-hidden`, `approver.unusual-characters-blocked` | `drop_page_headers`, `no_csrf`, `unusual_characters_allowed` |
 | [APR-11](HGK-Approver.md#apr-11-no-approval-method-downgrade) | Approver | MUST | 1 | SA-5 | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` | `accept_disallowed_profile` |
-| [APR-12](HGK-Approver.md#apr-12-delegated-authority-never-approves) | Approver | MUST | 1 | Owner decision 2026-11-30 (RFC 8693); PRD principle 1 | `approver.token-cannot-approve` | `token_can_approve` (planned) |
+| [APR-12](HGK-Approver.md#apr-12-delegated-authority-never-approves) | Approver | MUST | 1 | Owner decision 2026-11-30 (RFC 8693); PRD principle 1 | `approver.token-cannot-approve` | `token_can_approve` |
 
 ## HGK-Actor
 

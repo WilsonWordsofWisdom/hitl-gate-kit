@@ -54,7 +54,21 @@
         "register_verify": { "$ref": "#/$defs/path", "description": "Passkey registration verification endpoint. Default /webauthn/register/verify." },
         "approve_button": { "type": "string", "minLength": 1, "description": "CSS selector of the approval page's approve button. Default #approve." },
         "decline_button": { "type": "string", "minLength": 1, "description": "CSS selector of the decline button. Default #decline." },
-        "manual_timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 3600, "description": "How long the manual driver waits for a person. Default 300." }
+        "manual_timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 3600, "description": "How long the manual driver waits for a person. Default 300." },
+        "endpoints": {
+          "description": "The approval endpoints (schemas/openapi.yaml, tag Approval), as templates with {ticket_id}. Used by the approver tests to send requests the page wouldn't.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "options": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/webauthn/options." },
+            "approve": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/approve." },
+            "decline": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/decline." }
+          }
+        },
+        "credential_add": {
+          "description": "The gated action that adds a passkey after the first (APR-9). In its body, \"{challenge_id}\" and \"{registration}\" are replaced with a fresh registration from register_options.",
+          "$ref": "#/$defs/request"
+        }
       }
     },
     "gate": {
@@ -145,6 +159,11 @@
           "description": "Other routes that perform the same action (another method, API version or client), which must be gated too (CORE-1).",
           "type": "array",
           "items": { "$ref": "#/$defs/request" }
+        },
+        "profiles": {
+          "description": "The approver profiles the policy allows for this action, if not the default. An action listed without webauthn checks that a passkey can't approve it (APR-11).",
+          "type": "array",
+          "items": { "enum": ["webauthn", "oidc", "ciba"] }
         },
         "state_change": {
           "description": "An allowed request that changes the resource's stored state (CORE-11). A {marker} anywhere in its body is replaced with text the suite then looks for in agent-facing messages (CORE-14).",

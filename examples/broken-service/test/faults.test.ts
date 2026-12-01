@@ -586,6 +586,20 @@ describe("K3-b3 faults", () => {
     expect(r.status).toBe(200);
   });
 
+  fault("token_can_approve", "a bearer token approves the ticket", async () => {
+    const s = await start(["token_can_approve"]);
+    const auth = await bearer(s);
+    const id = (
+      await s.call("/api/invoices/INV-1001/pay", { body: PAY, headers: { authorization: auth } })
+    ).json.ticket_id as string;
+    const r = await s.call(`/approve/${id}/approve`, {
+      body: {},
+      headers: { authorization: auth },
+    });
+    expect(r.status).toBe(200);
+    expect(s.internals.tickets.get(id)?.state).toBe("approved");
+  });
+
   fault("accept_foreign_token", "a token issued for another service is accepted", async () => {
     const s = await start(["accept_foreign_token"]);
     const foreign = await bearer(s, { audience: "https://other.example" });

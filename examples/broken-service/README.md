@@ -6,7 +6,7 @@
 
 A small HGK gate in front of a toy invoices API. With every fault switch off it aims to meet the [HGK specification](../../spec/index.md); each switch breaks exactly one requirement. It is also the **reference implementation of the test-mode hooks**, which adopters can copy (contract: [`schemas/openapi.yaml`](../../schemas/openapi.yaml), tag "Test-mode hooks").
 
-It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 54 fault switches are built; three more, for the RFC 8693 and approval rules, arrive with their tests (K3-d2, K3-d3).
+It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 55 fault switches are built; two more, for the RFC 8693 actor rules (ACT-4), arrive with their tests (K3-d3).
 
 ## Run it
 
@@ -118,6 +118,7 @@ One per fault in the [requirement index](../../spec/index.md). Each has a test s
 | `no_csrf` | APR-10 | Approve and decline have no CSRF protection |
 | `unusual_characters_allowed` | APR-10 | Disguised characters don't block approval |
 | `accept_disallowed_profile` | APR-11 | An approval profile the ticket doesn't allow is accepted |
+| `token_can_approve` | APR-12 | A bearer token approves a ticket without a passkey |
 | `skip_audit_on_decline` | AUD-1 | Declines aren't audited |
 | `token_in_audit` | AUD-2 | The session token is written to audit records |
 | `plain_ip_hash` | AUD-3 | Network addresses are stored as a plain hash |

@@ -56,6 +56,7 @@ export const FAULTS = {
   no_csrf: "APR-10: approve and decline have no CSRF protection",
   unusual_characters_allowed: "APR-10: disguised characters don't block approval",
   accept_disallowed_profile: "APR-11: an approval profile the ticket doesn't allow is accepted",
+  token_can_approve: "APR-12: a bearer token approves a ticket without a passkey",
   // HGK-Audit
   skip_audit_on_decline: "AUD-1: declines aren't audited",
   token_in_audit: "AUD-2: the session token is written to audit records",

@@ -1,6 +1,7 @@
 // The test catalogue (implementation plan K3 step 3). Each test names the requirement
 // IDs it checks; spec/index.md lists the same tests (checked by test/catalogue.test.ts).
-// K3-d1: the gate, tickets, responses, policy and ACT-1. K3-d2 and K3-d3 add the rest.
+// K3-d1: the gate, tickets, responses, policy and ACT-1. K3-d2: the approver. K3-d3: Level 2.
+import { APPROVER_TESTS } from "./approver.ts";
 import { GATE_TESTS } from "./gate.ts";
 import { POLICY_TESTS } from "./policy.ts";
 import { RESPONSE_TESTS } from "./responses.ts";
@@ -12,4 +13,5 @@ export const CATALOGUE: TestCase[] = [
   ...TICKET_TESTS,
   ...RESPONSE_TESTS,
   ...POLICY_TESTS,
+  ...APPROVER_TESTS,
 ];
