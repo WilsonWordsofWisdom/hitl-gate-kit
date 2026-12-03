@@ -6,7 +6,7 @@
 
 A small HGK gate in front of a toy invoices API. With every fault switch off it aims to meet the [HGK specification](../../spec/index.md); each switch breaks exactly one requirement. It is also the **reference implementation of the test-mode hooks**, which adopters can copy (contract: [`schemas/openapi.yaml`](../../schemas/openapi.yaml), tag "Test-mode hooks").
 
-It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 55 fault switches are built; two more, for the RFC 8693 actor rules (ACT-4), arrive with their tests (K3-d3).
+It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 57 fault switches are built.
 
 ## Run it
 
@@ -102,6 +102,8 @@ One per fault in the [requirement index](../../spec/index.md). Each has a test s
 | `engine_fail_open` | POL-2 | A policy-engine error allows the action |
 | `score_overrides_declaration` | ACT-2 | A behaviour score overrides a self-declaration |
 | `class_resets_per_request` | ACT-3 | Agent evidence doesn't persist in the session |
+| `ignore_act_claim` | ACT-4 | A delegated token's `act` claim doesn't make the requester a declared agent |
+| `trust_unvalidated_act` | ACT-4 | A bearer JWT's claims, `act` included, are trusted without checking its signature |
 | `challenge_not_bound` | APR-1 | The approval challenge isn't bound to the ticket |
 | `any_account_approval` | APR-2 | Another account's passkey can approve |
 | `skip_user_verification` | APR-2 | Approvals without user verification are accepted |

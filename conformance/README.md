@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, the Level 1 tests for the gate, tickets, responses, policy and actor class (34 tests), and the approver tests (22 tests). **Coming:** the Level 2 tests (K3-d3), the reports and the Docker image. Until the catalogue is complete, no level can be met.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 75 tests for every Level 1 and Level 2 requirement. **Coming:** the reports and the Docker image.
 
 ## Adopting the suite
 
@@ -76,10 +76,10 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `approver.endpoints.options`, `.approve`, `.decline` | No (`/approve/{ticket_id}/webauthn/options`, `/approve/{ticket_id}/approve`, `/approve/{ticket_id}/decline`) | Your approval page's endpoints, with `{ticket_id}`. The approver tests call them directly from the browser, on your origin, to send what your page itself wouldn't (another ticket's assertion, no user verification, no CSRF token) |
 | `approver.credential_add` | No | Your gated route for adding a passkey to a signed-in account (APR-9); in its body, `"{challenge_id}"` and `"{registration}"` are replaced with the registration challenge and the browser's registration response. Without it, the credential tests are skipped |
 | `gate.status` | No (403) | The status of your gated response: `403`, `401` or `202` |
-| `gate.observe_mode` | No (false) | Whether your service supports observe mode; if not, its tests are skipped (CORE-16) |
+| `gate.observe_mode` | No (false) | Set to `true` for a run against your service in observe mode: the suite then runs only the observe-mode test (CORE-16). If your service supports observe mode, run the suite a second time with it on; otherwise leave this out, and CORE-16 is not applicable |
 | `gate.external_policy_engine` | No (false) | Whether an external policy engine takes part; if not, POL-2's tests are skipped |
-| `gate.audit_store` | No | `chained` (the suite checks the chain) or `append_only` (the assessor checks the store) (AUD-4) |
-| `gate.rate_limits.ticket_creation_per_minute`, `gate.rate_limits.approval_attempts_per_minute` | No | Your limits, so the suite knows when to expect `rate_limited` (CORE-15) |
+| `gate.audit_store` | No | `chained` (the suite checks the chain) or `append_only` (the assessor checks the store; the test is not applicable) (AUD-4). Without it, the test is skipped |
+| `gate.rate_limits.ticket_creation_per_minute`, `gate.rate_limits.approval_attempts_per_minute` | No | Your test environment's limits: the suite sends one request more and expects `rate_limited` (CORE-15). Without them, those tests are skipped |
 | `hooks.test_key_env` | Yes | The environment variable holding the `HGK-Test-Key` value |
 | `hooks.enrolment_code`, `hooks.policy_export`, `hooks.audit_export`, `hooks.notification_log` | Yes | The test-mode hooks above |
 | `hooks.inject` | No | The failure-injection hook; without it, the CORE-3, AUD-5 and POL-2 tests are skipped |
@@ -90,7 +90,11 @@ Your service exposes these in its **test environment only**, at the paths you gi
 | `gated_actions[].profiles` | No | The approval profiles your policy allows for the action (`webauthn`, `oidc`, `ciba`). List one action whose profiles exclude `webauthn`, and the suite checks a passkey can't approve it (APR-11) |
 | `gated_actions[].state_change` | No | An allowed request that changes the resource's stored state; `{marker}` in its body is replaced with text the suite then looks for in messages (CORE-11, CORE-14). Without it, those tests are skipped |
 | `unlisted_action` | No | A state-changing route your policy doesn't list, which must be denied (CORE-2) |
-| `tokens.valid_env`, `tokens.foreign_env`, `tokens.delegated_env`, `tokens.other_actor_env` | No | Environment variables holding bearer tokens for the primary account: one for this service, one for another service, and two RFC 8693 delegated tokens with different actors (CORE-10). Without them, those tests are skipped |
+| `tokens.valid_env`, `tokens.foreign_env`, `tokens.delegated_env`, `tokens.other_actor_env` | No | Environment variables holding bearer tokens for the primary account: one for this service, one for another service, and two RFC 8693 delegated tokens with different actors (CORE-10, ACT-4). Without them, those tests are skipped; without `delegated_env`, ACT-4 is not applicable (your service doesn't accept delegated tokens) |
+| `actor.declare_headers` | No | Headers by which a requester declares itself an agent on your service, for example `X-Agent: "1"` (ACT-2, ACT-3, APR-6). Without them, those tests are skipped |
+| `actor.suspicious_headers` | No | Headers whose behaviour signals pass your score threshold, including raw data such as keystroke timings that audit records must not keep (ACT-2, AUD-6). Without them, those tests are skipped |
+| `observe.notices` | For an observe-mode run | A page or API path that announces observe mode to signed-in users, showing its end time as an RFC 3339 date-time, for example in a `<time datetime>` attribute (CORE-16) |
+| `observe.toggle_probes` | No | Requests that might turn observe mode on or change it, such as your admin routes; sent as the primary account, none may change it (CORE-16) |
 
 ### 6. Check the config
 
@@ -119,7 +123,7 @@ A level is met only when every requirement it needs has passed; untested require
 
 Exit codes: 0 the required level is met (without `--require-level`: no test failed); 1 not met, or a test failed; 2 usage error; 3 the run could not start (target unreachable, sign-in, hooks or enrolment failed), with the reason printed.
 
-**Skipped tests count against a level.** A test skips, with its reason, when its input isn't configured (for example no `tokens`), so configure everything you can. **Test-mode limits:** a run creates many tickets; set generous rate limits in test mode, or the gate's own limits will refuse the suite's requests.
+**Skipped tests count against a level.** A test skips, with its reason, when its input isn't configured (for example no `tokens`), so configure everything you can. A test is **not applicable** (`n/a`) when its requirement covers a feature your service doesn't offer (observe mode, delegated tokens, device mode, an append-only audit store); a requirement whose tests are all `n/a` doesn't count against a level. **Test-mode limits:** a run creates many tickets. Set test-mode rate limits of at least 30 a minute and declare them in `gate.rate_limits`; the reset hook, called between tests, must also clear the per-network-address counters, since the suite's requests all come from one address.
 
 **Browser:** the `webauthn-virtual` driver uses Playwright's Chromium. Install it once with `npx playwright install --only-shell chromium`, or set `HGK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome. The Docker image (K3) will include it.
 

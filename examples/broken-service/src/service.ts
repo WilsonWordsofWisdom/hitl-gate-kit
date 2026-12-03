@@ -391,12 +391,36 @@ export function createService(o: ServiceOptions) {
     const auth = header(req, "authorization");
     if (auth?.startsWith("Bearer ")) {
       const t = tokens.get(auth.slice(7).trim());
+      if (!t && faults.has("trust_unvalidated_act")) return unvalidatedJwt(auth.slice(7).trim());
       if (!t || (t.audience !== o.origin && !faults.has("accept_foreign_token"))) return null;
       return t.session;
     }
     const cookie = (req.headers.cookie ?? "").split(";").map((c) => c.trim());
     const token = cookie.find((c) => c.startsWith("bs_session="))?.slice("bs_session=".length);
     return token ? (sessions.get(token) ?? null) : null;
+  }
+
+  // ACT-4 fault: a JWT's claims (sub, aud, exp, act) read without checking its signature.
+  function unvalidatedJwt(jwt: string): Session | null {
+    let claims: Record<string, unknown>;
+    try {
+      claims = JSON.parse(
+        Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8"),
+      ) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+    const user = users.find((u) => u.username === claims.sub);
+    if (!user || claims.aud !== o.origin || !(Number(claims.exp) * 1000 > now())) return null;
+    const actor = (claims.act as { sub?: unknown } | undefined)?.sub;
+    return {
+      token: jwt,
+      id: `client:jwt:${user.id}${typeof actor === "string" ? `:actor:${actor}` : ""}`,
+      userId: user.id,
+      createdAt: now(),
+      kind: "token",
+      agentClient: actor !== undefined,
+    };
   }
 
   function requireSession(req: IncomingMessage): Session {
@@ -1545,7 +1569,10 @@ export function createService(o: ServiceOptions) {
         for (const c of userCredentials(user.id)) credentials.delete(c.id);
       }
       for (const [id, t] of tickets) if (t.userId === user.id) tickets.delete(id);
-      for (const key of counters.keys()) if (key.endsWith(`:${user.id}`)) counters.delete(key);
+      // The account's rate-limit counters, and the per-address ones: in a test
+      // environment every request comes from the suite's own address (CORE-15).
+      for (const key of counters.keys())
+        if (key.endsWith(`:${user.id}`) || key.includes(":ip:")) counters.delete(key);
       declinedUntil.delete(user.id);
       notifications.delete(user.id);
       for (const [id, seed] of seedInvoices)
@@ -1653,7 +1680,8 @@ export function createService(o: ServiceOptions) {
         userId: subject.session.userId,
         createdAt: now(),
         kind: "token",
-        agentClient: true, // an act claim in a validated token: protocol identity (ACT-4)
+        // An act claim in a validated token: protocol identity (ACT-4).
+        agentClient: !faults.has("ignore_act_claim"),
       },
     });
     return [

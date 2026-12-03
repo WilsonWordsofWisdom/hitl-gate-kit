@@ -9,10 +9,10 @@ import type { AccountCredentials, Driver } from "../drivers/driver.ts";
 import { ManualDriver } from "../drivers/manual.ts";
 import { WebAuthnVirtualDriver } from "../drivers/webauthn-virtual.ts";
 import { REQUIREMENTS, requiredFor, type Level } from "../requirements.ts";
-import { TestFailure, TestSkipped, makeContext } from "./context.ts";
+import { TestFailure, TestNotApplicable, TestSkipped, makeContext } from "./context.ts";
 import { Client } from "./http.ts";
 
-export type Status = "pass" | "fail" | "skip";
+export type Status = "pass" | "fail" | "skip" | "n/a";
 
 export interface TestResult {
   id: string;
@@ -136,16 +136,23 @@ export async function runSuite(
     }
 
     const tests: TestResult[] = [];
-    for (const t of o.catalogue ?? CATALOGUE) {
+    // An observe-mode run checks only observe mode: other tests would see gated actions run.
+    const catalogue =
+      o.catalogue ??
+      (config.gate.observe_mode ? CATALOGUE.filter((t) => t.id.startsWith("modes.")) : CATALOGUE);
+    for (const t of catalogue) {
       const start = Date.now();
       let status: Status = "pass";
       let reason: string | undefined;
       try {
         await t.run(ctx);
       } catch (err) {
-        status = err instanceof TestSkipped ? "skip" : "fail";
+        status =
+          err instanceof TestSkipped ? "skip" : err instanceof TestNotApplicable ? "n/a" : "fail";
         reason =
-          err instanceof TestFailure || err instanceof TestSkipped
+          err instanceof TestFailure ||
+          err instanceof TestSkipped ||
+          err instanceof TestNotApplicable
             ? err.message
             : `Error: ${(err as Error).message}`;
       }
@@ -173,7 +180,10 @@ export async function runSuite(
   }
 }
 
-/** A requirement fails if any of its tests fails, passes if any passes, else is skipped or untested. */
+/**
+ * A requirement fails if any of its tests fails, passes if any passes, is not applicable
+ * if all its tests say so (a feature the service doesn't offer), else is skipped or untested.
+ */
 export function summarise(tests: TestResult[]): RunResult {
   const requirements: Record<string, RequirementStatus> = {};
   for (const id of Object.keys(REQUIREMENTS)) {
@@ -182,14 +192,18 @@ export function summarise(tests: TestResult[]): RunResult {
       ? "fail"
       : mine.some((t) => t.status === "pass")
         ? "pass"
-        : mine.length > 0
-          ? "skip"
-          : "not_tested";
+        : mine.length > 0 && mine.every((t) => t.status === "n/a")
+          ? "n/a"
+          : mine.length > 0
+            ? "skip"
+            : "not_tested";
   }
   const blockers = {} as Record<Level, string[]>;
   let level: 0 | Level = 0;
   for (const l of [1, 2, 3] as Level[]) {
-    blockers[l] = requiredFor(l).filter((id) => requirements[id] !== "pass");
+    blockers[l] = requiredFor(l).filter(
+      (id) => requirements[id] !== "pass" && requirements[id] !== "n/a",
+    );
     // Level 3 also needs the MCP profile tests (v0.3), which don't exist yet.
     if (blockers[l].length === 0 && l < 3 && level === l - 1) level = l;
   }
@@ -205,5 +219,6 @@ export function verdictLine(r: RunResult): string {
     if (r.blockers[l].length === 0) return `Level ${l}: PASS`;
     return `Level ${l}: FAIL (${[failed.length ? failed.join(", ") : "", open ? `${open} not passed yet` : ""].filter(Boolean).join("; ")})`;
   });
-  return `HGK ${levels.join(" · ")} · ${count("pass")} pass, ${count("fail")} fail, ${count("skip")} skip`;
+  const na = count("n/a") ? `, ${count("n/a")} n/a` : "";
+  return `HGK ${levels.join(" · ")} · ${count("pass")} pass, ${count("fail")} fail, ${count("skip")} skip${na}`;
 }

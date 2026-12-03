@@ -56,6 +56,16 @@ tokens: # optional: bearer tokens for API and MCP clients, each in an environmen
   delegated_env: HGK_TOKEN_DELEGATED # RFC 8693 delegated token, one actor
   other_actor_env: HGK_TOKEN_OTHER_ACTOR # same client and user, another actor
 
+actor: # optional: how a request shows agent evidence on your service (HGK-Actor)
+  declare_headers: { X-Agent: "1" } # a self-declaration (ACT-2 rule 2)
+  suspicious_headers: # behaviour signals over your threshold, with raw data audit must not keep (ACT-2, AUD-6)
+    X-Signals: '{"webdriver":true,"keystroke_intervals":[120,120,120,120,120]}'
+
+observe: # for a second run with gate.observe_mode: true (CORE-16)
+  notices: /api/notices # announces observe mode, with its end time as an RFC 3339 date-time
+  toggle_probes: # requests that must not turn observe mode on or change it
+    - { method: POST, path: /api/admin/observe, body: {} }
+
 gated_actions: # your own actions, mapped onto the same tests
   - name: pay_invoice
     method: POST

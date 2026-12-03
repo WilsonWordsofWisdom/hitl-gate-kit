@@ -1,4 +1,4 @@
-// The approver (HGK-Approver APR-1 to APR-5, APR-9 to APR-12) and the ticket state
+// The approver (HGK-Approver APR-1 to APR-7, APR-9 to APR-12) and the ticket state
 // machine (CORE-8). Most tests need the webauthn-virtual driver's lab: the browser's
 // real WebAuthn, steered to send what the approval page itself wouldn't.
 import { randomBytes } from "node:crypto";
@@ -9,26 +9,43 @@ import {
   type LabReply,
   type WebAuthnLab,
 } from "../drivers/driver.ts";
-import { fail, skip, type Context } from "../runner/context.ts";
+import { fail, notApplicable, skip, type Context } from "../runner/context.ts";
 import type { Client, Reply } from "../runner/http.ts";
 import type { TestCase } from "./types.ts";
 
-const ok = (r: { status: number }) => r.status >= 200 && r.status < 300;
-const ticketOf = (r: Reply) => String(r.json?.ticket_id);
-const continueOf = (r: Reply) => String(r.json?.continue_url);
-const pollOf = (r: Reply) => String((r.json?.resume as { poll?: string } | undefined)?.poll);
+/** A gated response, from the suite's own client or from the browser (the lab). */
+type Gated = Pick<Reply, "json">;
 
-const lab = (ctx: Context): WebAuthnLab =>
+export const ok = (r: { status: number }) => r.status >= 200 && r.status < 300;
+export const ticketOf = (r: Gated) => String(r.json?.ticket_id);
+export const continueOf = (r: Gated) => String(r.json?.continue_url);
+const pollOf = (r: Gated) => String((r.json?.resume as { poll?: string } | undefined)?.poll);
+
+export const lab = (ctx: Context): WebAuthnLab =>
   ctx.driver.lab ?? skip("Needs the webauthn-virtual driver (its lab steps)");
 
 /** The ticket's state, as its requester sees it. */
-async function stateOf(ctx: Context, gated: Reply, by: Client = ctx.as.primary): Promise<string> {
-  return String((await by.send(pollOf(gated))).json?.state);
+export async function statusOf(ctx: Context, gated: Gated, by: Client = ctx.as.primary) {
+  const json = (await by.send(pollOf(gated))).json;
+  return { state: String(json?.state), reason: json?.reason };
+}
+
+async function stateOf(ctx: Context, gated: Gated, by: Client = ctx.as.primary): Promise<string> {
+  return (await statusOf(ctx, gated, by)).state;
+}
+
+/** Declines a ticket through the driver and waits until its requester sees it rejected. */
+export async function declined(ctx: Context, gated: Gated, by: Client = ctx.as.primary) {
+  await ctx.driver.approve(ctx.accounts.primary, continueOf(gated), "decline");
+  for (let i = 0; i < 20 && (await stateOf(ctx, gated, by)) === "pending"; i++)
+    await new Promise((r) => setTimeout(r, 250));
+  const state = await stateOf(ctx, gated, by);
+  if (state !== "rejected") fail(`After declining, the ticket is ${state}`);
 }
 
 async function stillPending(
   ctx: Context,
-  gated: Reply,
+  gated: Gated,
   by: Client = ctx.as.primary,
   what = "The approval",
 ) {
@@ -42,9 +59,9 @@ interface Attempt {
 }
 
 /** Opens the approval page as the account, reads its CSRF token, and asks for options. */
-async function begin(
+export async function begin(
   ctx: Context,
-  gated: Reply,
+  gated: Gated,
   account = ctx.accounts.primary,
   csrf?: string,
 ): Promise<Attempt> {
@@ -62,7 +79,7 @@ async function begin(
 }
 
 /** Posts an approval for a ticket with a challenge and an assertion. */
-function send(
+export function send(
   ctx: Context,
   account: AccountCredentials,
   ticketId: string,
@@ -78,7 +95,7 @@ function send(
   );
 }
 
-const optionsOf = (a: Attempt) =>
+export const optionsOf = (a: Attempt) =>
   (a.options.json?.options ?? fail(`No options (${a.options.status})`)) as { challenge: string };
 
 /** Adds a second passkey to the primary account through the gated credential_add action. */
@@ -120,6 +137,18 @@ async function reEnrolSecondary(ctx: Context) {
     body: { username: ctx.accounts.secondary.username },
   });
   await ctx.driver.enrol(ctx.accounts.secondary, String(code.json?.code));
+}
+
+/** The headers by which a requester declares itself an agent on this service. */
+const declare = (ctx: Context) =>
+  ctx.config.actor?.declare_headers ?? skip("No actor.declare_headers configured");
+
+/** The cross_device setting of the policy the service loaded (APR-6). */
+async function crossDevice(ctx: Context): Promise<string> {
+  const policy = (await ctx.hook(ctx.config.hooks.policy_export)).json as {
+    gate?: { cross_device?: string };
+  } | null;
+  return policy?.gate?.cross_device ?? "session";
 }
 
 export const APPROVER_TESTS: TestCase[] = [
@@ -602,11 +631,7 @@ export const APPROVER_TESTS: TestCase[] = [
       const g = await ctx.gate(action);
       // The CSRF token first: a declined page offers no action, and declining pauses new tickets (APR-7).
       const csrf = await lab(ctx).csrf(ctx.accounts.primary, continueOf(g));
-      await ctx.driver.approve(ctx.accounts.primary, continueOf(g), "decline");
-      for (let i = 0; i < 20 && (await stateOf(ctx, g)) === "pending"; i++)
-        await new Promise((r) => setTimeout(r, 250));
-      if ((await stateOf(ctx, g)) !== "rejected")
-        fail(`After declining, the ticket is ${await stateOf(ctx, g)}`);
+      await declined(ctx, g);
       const attempt = await begin(ctx, g, ctx.accounts.primary, csrf);
       if (ok(attempt.options)) {
         const response = await lab(ctx).assert(ctx.accounts.primary, optionsOf(attempt));
@@ -625,6 +650,131 @@ export const APPROVER_TESTS: TestCase[] = [
         fail(
           `Redeeming the declined ticket gave ${JSON.stringify(redeem.json?.reason ?? redeem.status)}`,
         );
+    },
+  },
+  {
+    id: "approver.cross-device-session-mode",
+    title: "With agent evidence, the session that made the request can't approve it",
+    requirements: ["APR-6"],
+    async run(ctx) {
+      const action = ctx.action();
+      if (action.method !== "POST")
+        skip("The lab sends POST requests; the first gated action isn't one");
+      // The request comes from the browser's own session, declaring an agent.
+      const path = action.path.replace(
+        "{resource_id}",
+        encodeURIComponent(action.resource_id ?? ""),
+      );
+      const g = await lab(ctx).post(ctx.accounts.primary, path, action.body ?? {}, declare(ctx));
+      if (g.json?.status !== "requires_human_approval")
+        fail(`The request gave ${g.status}, not the gated response`);
+      const attempt = await begin(ctx, g);
+      if (ok(attempt.options)) {
+        const response = await lab(ctx).assert(ctx.accounts.primary, optionsOf(attempt));
+        const r = await send(
+          ctx,
+          ctx.accounts.primary,
+          ticketOf(g),
+          attempt.csrf,
+          attempt.options.json?.challenge_id,
+          response,
+        );
+        if (ok(r))
+          fail("The requesting session approved its own request, which had agent evidence");
+      }
+    },
+  },
+  {
+    id: "approver.cross-device-device-mode",
+    title: "In device mode, a platform authenticator can't approve a request with agent evidence",
+    requirements: ["APR-6"],
+    async run(ctx) {
+      if ((await crossDevice(ctx)) !== "device")
+        notApplicable("The policy doesn't set gate.cross_device: device");
+      // The browser's virtual authenticator is a platform one, in another session.
+      const g = await ctx.gate(ctx.action(), ctx.as.primary, { headers: declare(ctx) });
+      const attempt = await begin(ctx, g);
+      if (ok(attempt.options)) {
+        const response = await lab(ctx).assert(ctx.accounts.primary, optionsOf(attempt));
+        const r = await send(
+          ctx,
+          ctx.accounts.primary,
+          ticketOf(g),
+          attempt.csrf,
+          attempt.options.json?.challenge_id,
+          response,
+        );
+        if (ok(r))
+          fail("A platform authenticator approved a request with agent evidence in device mode");
+      }
+      await stillPending(ctx, g);
+    },
+  },
+  {
+    id: "approver.confirmation-code",
+    title:
+      "The confirmation code is random, has no look-alike characters, and is shown on the approval page",
+    requirements: ["APR-7"],
+    async run(ctx) {
+      const action = ctx.action();
+      const tickets: Reply[] = [];
+      for (let i = 0; i < 3; i++) {
+        tickets.push(
+          await ctx.gate(action, ctx.as.primary, {
+            body: { ...(action.body ?? {}), hgk_probe: `code-${i}` },
+          }),
+        );
+      }
+      const codes = tickets.map((g) => g.json?.confirmation_code);
+      if (codes.every((c) => c === undefined))
+        skip("The gated response has no confirmation_code (a SHOULD)");
+      for (const [i, c] of codes.entries()) {
+        if (typeof c !== "string") fail("A gated response has no confirmation_code");
+        const chars = (c as string).replace(/[\s-]/g, "");
+        if (chars.length < 4) fail(`The code ${String(c)} has fewer than 4 characters`);
+        if (/[0O1Il]/.test(chars))
+          fail(`The code ${String(c)} uses a look-alike character (0, O, 1, I or l)`);
+        if (ticketOf(tickets[i] as Reply).includes(chars))
+          fail("The code appears in the ticket ID");
+      }
+      if (new Set(codes).size === 1) fail("Three tickets got the same confirmation code");
+      const last = tickets.at(-1) as Reply;
+      const page = await lab(ctx).open(ctx.accounts.primary, continueOf(last));
+      if (!page.html.includes(String(last.json?.confirmation_code)))
+        fail("The approval page doesn't show the confirmation code");
+    },
+  },
+  {
+    id: "approver.pending-cap",
+    title:
+      "No more than 5 tickets can be pending for one account; the next request is rate_limited",
+    requirements: ["APR-7"],
+    async run(ctx) {
+      const action = ctx.action();
+      // Each from its own session, so none replaces another (CORE-18).
+      for (let i = 1; i <= 6; i++) {
+        const r = await ctx.request(action, await ctx.newSession());
+        if (r.status === 429 && r.json?.status === "rate_limited") {
+          if (i === 1) fail("The first request was rate_limited");
+          return;
+        }
+        if (r.json?.status !== "requires_human_approval") fail(`Request ${i} gave ${r.status}`);
+      }
+      fail("Six tickets were pending for one account; the cap is at most 5");
+    },
+  },
+  {
+    id: "approver.decline-cooldown",
+    title: "After the person declines, new requests are paused for a while",
+    requirements: ["APR-7"],
+    async run(ctx) {
+      const action = ctx.action();
+      await declined(ctx, await ctx.gate(action));
+      const r = await ctx.request(action);
+      if (r.status === 429 && r.json?.status === "rate_limited") return;
+      if (r.json?.status === "requires_human_approval")
+        skip("No cool-down after a decline (a SHOULD; RECOMMENDED: 2 minutes)");
+      fail(`A request after a decline gave ${r.status}`);
     },
   },
 ];

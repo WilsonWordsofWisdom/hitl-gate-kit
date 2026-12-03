@@ -354,3 +354,20 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **Lab passkeys aren't discoverable.** An authenticator keeps one discoverable passkey per site and user, so a second discoverable passkey would replace the account's first. The lab registers second passkeys as non-discoverable to keep both.
 - **Black-box limits, stated in the tests:** APR-2's "another account" check reads the CSRF token from the primary's ticket page as the secondary account, which a conforming gate hides; the full check is the `any_account_approval` switch. APR-10's hidden-ticket check compares the status for another account's ticket with an unknown ticket's.
 - **`broken-service`:** the `token_can_approve` switch (APR-12), now built (55 switches); the two ACT-4 switches follow with the Level 2 tests (K3-d3).
+
+## 2026-12-02: Test catalogue, part 3: Level 2 (K3-d3)
+
+**Delivered:** 21 conformance tests covering CORE-15, CORE-16, CORE-18, CORE-19, APR-6, APR-7, ACT-2 to ACT-4 and AUD-1 to AUD-6. The catalogue now has 75 tests and covers every Level 1 and Level 2 requirement; against `broken-service` with no faults the suite reports Level 2, and all 57 fault switches are caught. **Correction:** K3-d1 delivered 32 tests, not 34 as its entry above says, so the catalogue after K3-d2 had 54, not 56.
+
+**Owner choices (2026-12-02):** agent evidence comes from config headers (`actor.declare_headers`, `actor.suspicious_headers`), not a hook; ACT-4's "unvalidated act" is tested with forged bearer JWTs (unsigned, and signed with a random key) that must be refused; observe mode is checked in a second run against the service in observe mode, with adopter-declared probe requests.
+
+**Choices (open to owner review):**
+
+- **Not applicable.** A test can now report `n/a` when its requirement covers a feature the service doesn't offer: observe mode (no observe-mode run), delegated tokens (no `tokens.delegated_env`), device mode (the policy doesn't set it), an append-only audit store. A requirement whose tests are all `n/a` doesn't block a level. Without this, a service without observe mode or token exchange could never reach Level 2, though the specification makes those requirements conditional. The cost: an adopter can leave a feature out of the config; the report shows every `n/a` with its reason.
+- **Observe-mode runs** (`gate.observe_mode: true`) run only the observe-mode test, as other tests would see non-critical gated actions run. The end time resuming enforcement by itself (CORE-16 item 3) and the alert (item 5) are left to the assessor.
+- **Specification, AUD-4:** the chain hash is now defined as base64url(SHA-256(JCS(previous record))), the same method as CORE-5, so the suite (or anyone) can check a chain. Before, the specification said only "the hash of the previous record".
+- **Rate limits:** the tests send one request more than the declared limit. Per-user and per-address limits can't be told apart from one address, so the per-address limit is the assessor's to check. The reset hook now also clears per-address counters (hooks contract updated), and the integration test runs `broken-service` with limits of 40 a minute.
+- **SHOULD items:** the confirmation code and the decline cool-down (APR-7) skip, with the reason, when a service doesn't offer them; APR-7 still passes on its pending cap, the MUST at Level 2.
+- **Black-box limits, stated in the tests:** the forged JWTs name the primary account by its user name, so a service whose `sub` is an internal ID refuses them either way; AUD-2 checks for the secrets the suite holds (cookies, passwords, bearer tokens, the test key), not enrolment codes or assertions; AUD-3 checks the suite's own addresses against clear text and plain SHA-256, SHA-1 and MD5 hashes; AUD-6 treats lists and objects in the signal headers as raw data.
+- **APR-8** (attestation, a MAY, in no level) has no test yet.
+- **`broken-service`:** the `ignore_act_claim` and `trust_unvalidated_act` switches (ACT-4), 57 in all.
