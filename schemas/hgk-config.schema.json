@@ -77,7 +77,7 @@
       "additionalProperties": false,
       "properties": {
         "status": { "description": "Status of the gated response (HGK-Core 5.1).", "enum": [403, 401, 202], "default": 403 },
-        "observe_mode": { "description": "Whether the service supports observe mode (CORE-16).", "type": "boolean", "default": false },
+        "observe_mode": { "description": "This run is against the service in observe mode (CORE-16): the suite then runs only the observe-mode test. If your service supports observe mode, run the suite a second time with it on and this set to true.", "type": "boolean", "default": false },
         "external_policy_engine": { "description": "Whether an external policy engine takes part (POL-2).", "type": "boolean", "default": false },
         "audit_store": { "description": "How audit records are tamper-evident (AUD-4).", "enum": ["chained", "append_only"] },
         "rate_limits": {
@@ -122,6 +122,28 @@
         "other_actor_env": { "$ref": "#/$defs/envName", "description": "A delegated token for the same client and user, with a different actor." }
       }
     },
+    "actor": {
+      "description": "How a request shows agent evidence on your service (HGK-Actor). Without these, the tests that need them are skipped.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "declare_headers": { "$ref": "#/$defs/headers", "description": "Headers by which a requester declares itself an agent (ACT-2 rule 2)." },
+        "suspicious_headers": { "$ref": "#/$defs/headers", "description": "Headers whose behaviour signals pass your score threshold (ACT-2 rule 3), including raw data such as timings that audit records must not keep (AUD-6)." }
+      }
+    },
+    "observe": {
+      "description": "Observe mode (CORE-16), for a run with gate.observe_mode: true.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "notices": { "$ref": "#/$defs/path", "description": "A page or API path that announces observe mode to signed-in users, showing its end time as an RFC 3339 date-time (for example in a <time datetime> attribute)." },
+        "toggle_probes": {
+          "description": "Requests that try to turn observe mode on or change it (your admin routes, for example), sent as the primary account; none may change it.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/request" }
+        }
+      }
+    },
     "gated_actions": {
       "description": "The service's own actions, mapped onto the same tests. At least one; one marked critical is needed for the critical-action tests.",
       "type": "array",
@@ -130,6 +152,11 @@
     }
   },
   "$defs": {
+    "headers": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string" }
+    },
     "path": { "type": "string", "pattern": "^/[^\\s]*$" },
     "envName": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
     "account": {

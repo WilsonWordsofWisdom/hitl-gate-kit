@@ -8,12 +8,12 @@ const gated = (ctx: Context, r: Reply) =>
   r.status === ctx.gatedStatus && r.json?.status === "requires_human_approval";
 
 /** The newest audit record that names an actor class, written after `after`. */
-async function lastActor(ctx: Context, after: number) {
+export async function lastActor(ctx: Context, after: number) {
   const records = (await ctx.audit(after)).filter((r) => r.actor_class !== undefined);
   return records.at(-1) ?? fail("No audit record with an actor class was written for the request");
 }
 
-const lastSeq = async (ctx: Context) => (await ctx.audit()).at(-1)?.seq ?? 0;
+export const lastSeq = async (ctx: Context) => (await ctx.audit()).at(-1)?.seq ?? 0;
 
 export const GATE_TESTS: TestCase[] = [
   {

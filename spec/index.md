@@ -77,7 +77,7 @@ Normative text: [HGK-Actor.md](HGK-Actor.md). The rest of HGK-Actor (signals, we
 | [ACT-1](HGK-Actor.md#act-1-unknown-by-default-requesters-cant-lower-their-class) | Actor | MUST | 1 | A1, A3 | `actor.default-unknown`, `actor.claims-cannot-lower` | `trust_client_class` |
 | [ACT-2](HGK-Actor.md#act-2-evidence-precedence) | Actor | MUST | 2 | A1, A2 | `actor.precedence` | `score_overrides_declaration` |
 | [ACT-3](HGK-Actor.md#act-3-escalate-only-within-a-session) | Actor | MUST | 2 | A2 | `actor.escalate-only` | `class_resets_per_request` |
-| [ACT-4](HGK-Actor.md#act-4-delegated-tokens-rfc-8693) | Actor | MUST (when delegated tokens are accepted) | 2 | Owner decision 2026-11-30; RFC 8693 | `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored` | `ignore_act_claim`, `trust_unvalidated_act` (planned) |
+| [ACT-4](HGK-Actor.md#act-4-delegated-tokens-rfc-8693) | Actor | MUST (when delegated tokens are accepted) | 2 | Owner decision 2026-11-30; RFC 8693 | `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored` | `ignore_act_claim`, `trust_unvalidated_act` |
 
 ## HGK-Audit
 

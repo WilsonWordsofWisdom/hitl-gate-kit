@@ -18,7 +18,7 @@ Exit codes:
   2  usage error
   3  the run could not start (target unreachable, sign-in, hooks or enrolment failed)`;
 
-const MARK = { pass: "✓ PASS", fail: "✗ FAIL", skip: "– SKIP" } as const;
+const MARK = { pass: "✓ PASS", fail: "✗ FAIL", skip: "– SKIP", "n/a": "· N/A " } as const;
 
 export async function main(argv: string[]): Promise<number> {
   let parsed;

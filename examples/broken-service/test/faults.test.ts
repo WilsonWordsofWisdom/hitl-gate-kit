@@ -586,6 +586,40 @@ describe("K3-b3 faults", () => {
     expect(r.status).toBe(200);
   });
 
+  fault("ignore_act_claim", "a delegated token isn't classed as a declared agent", async () => {
+    const s = await start(["ignore_act_claim"]);
+    const user = await bearer(s);
+    const r = await s.call("/oauth/token", {
+      body: {
+        grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+        subject_token: user.slice(7),
+        actor: "agent-a",
+      },
+    });
+    await s.call("/api/invoices/INV-1001/pay", {
+      body: PAY,
+      headers: { authorization: `Bearer ${r.json.access_token as string}` },
+    });
+    expect((await records(s)).findLast((x) => x.actor_class)?.actor_class).toBe("unknown");
+  });
+
+  fault("trust_unvalidated_act", "an unsigned JWT with an act claim is accepted", async () => {
+    const s = await start(["trust_unvalidated_act"]);
+    const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const claims = {
+      sub: PRIMARY.username,
+      aud: "http://localhost:8080",
+      exp: Math.floor(Date.now() / 1000) + 600,
+      act: { sub: "forged" },
+    };
+    const jwt = `${part({ alg: "none", typ: "JWT" })}.${part(claims)}.`;
+    const r = await s.call("/api/invoices/INV-1001/pay", {
+      body: PAY,
+      headers: { authorization: `Bearer ${jwt}` },
+    });
+    expect(r.json.status).toBe("requires_human_approval");
+  });
+
   fault("token_can_approve", "a bearer token approves the ticket", async () => {
     const s = await start(["token_can_approve"]);
     const auth = await bearer(s);

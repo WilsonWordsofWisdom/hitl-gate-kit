@@ -38,6 +38,10 @@ export const FAULTS = {
   // HGK-Actor
   score_overrides_declaration: "ACT-2: a behaviour score overrides a self-declaration",
   class_resets_per_request: "ACT-3: agent evidence doesn't persist in the session",
+  ignore_act_claim:
+    "ACT-4: a delegated token's act claim doesn't make the requester a declared agent",
+  trust_unvalidated_act:
+    "ACT-4: a bearer JWT's claims, act included, are trusted without checking its signature",
   // HGK-Approver
   challenge_not_bound: "APR-1: the approval challenge isn't bound to the ticket",
   any_account_approval: "APR-2: another account's passkey can approve",

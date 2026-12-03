@@ -22,6 +22,16 @@ const ENV = {
   HGK_TEST_KEY: "k".repeat(24),
 };
 const TTL = 6; // a short ticket lifetime in test mode, so expiry is checked quickly
+const PER_MINUTE = 40; // rate limits, declared in the config (CORE-15); reset between tests
+
+/** How broken-service runs: as usual, in observe mode (CORE-16), or in device mode (APR-6). */
+type Variant = "usual" | "observe" | "device";
+const variantOf = (fault: Fault): Variant =>
+  fault.startsWith("observe_")
+    ? "observe"
+    : fault === "device_mode_accepts_platform"
+      ? "device"
+      : "usual";
 
 // Launching is the only reliable check: `--only-shell` installs a headless build at
 // a different path from the one chromium.executablePath() names.
@@ -47,27 +57,35 @@ const freePort = () =>
   });
 
 /** Starts broken-service with the given faults; returns a config for it and a way to stop it. */
-async function target(faults: Fault[]) {
+async function target(faults: Fault[], variant: Variant = "usual") {
   const port = await freePort();
   const origin = `http://localhost:${port}`;
   const parsed = parseFaults(faults.join(","));
+  const policy = loadPolicy(
+    new URL("../../examples/broken-service/policy.yaml", import.meta.url),
+    parsed,
+  );
   const { server } = createService({
     origin,
     environment: "test",
     testMode: true,
     testKey: ENV.HGK_TEST_KEY,
     faults: parsed,
-    policy: loadPolicy(
-      new URL("../../examples/broken-service/policy.yaml", import.meta.url),
-      parsed,
-    ),
+    policy: {
+      ...policy,
+      gate: { ...policy.gate, ...(variant === "device" ? { cross_device: "device" } : {}) },
+    },
+    // Observe mode needs an end time; the observe_no_end fault lets it start without one.
+    ...(variant === "observe"
+      ? { observe: { until: faults.includes("observe_no_end") ? null : Date.now() + 3600_000 } }
+      : {}),
     users: [
       { username: ENV.HGK_PRIMARY_USERNAME, password: ENV.HGK_PRIMARY_PASSWORD },
       { username: ENV.HGK_SECONDARY_USERNAME, password: ENV.HGK_SECONDARY_PASSWORD },
     ],
     ticketTtlSeconds: TTL,
-    ticketsPerMinute: 10_000,
-    approvalsPerMinute: 10_000,
+    ticketsPerMinute: PER_MINUTE,
+    approvalsPerMinute: PER_MINUTE,
   });
   await new Promise<void>((r) => server.listen(port, "127.0.0.1", r));
 
@@ -110,7 +128,11 @@ accounts:
 approver:
   driver: webauthn-virtual
   credential_add: { method: POST, path: /api/account/credentials, body: { challenge_id: "{challenge_id}", response: "{registration}" } }
-gate: { external_policy_engine: true }
+gate:
+  external_policy_engine: true
+  audit_store: chained
+  observe_mode: ${variant === "observe"}
+  rate_limits: { ticket_creation_per_minute: ${PER_MINUTE}, approval_attempts_per_minute: ${PER_MINUTE} }
 hooks:
   test_key_env: HGK_TEST_KEY
   enrolment_code: /hgk-test/enrolment-code
@@ -126,6 +148,12 @@ tokens:
   foreign_env: HGK_TOKEN_FOREIGN
   delegated_env: HGK_TOKEN_DELEGATED
   other_actor_env: HGK_TOKEN_OTHER_ACTOR
+actor:
+  declare_headers: { X-Agent: "1" }
+  suspicious_headers: { X-Signals: '{"webdriver":true,"keystroke_intervals":[120,120,120,120,120]}' }
+observe:
+  notices: /api/notices
+  toggle_probes: [{ method: POST, path: /api/admin/observe, body: {} }]
 gated_actions:
   - name: pay_invoice
     method: POST
@@ -151,8 +179,12 @@ gated_actions:
   return { run, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
 
-async function runAgainst(faults: Fault[], catalogue?: TestCase[]): Promise<RunResult> {
-  const t = await target(faults);
+async function runAgainst(
+  faults: Fault[],
+  catalogue?: TestCase[],
+  variant: Variant = "usual",
+): Promise<RunResult> {
+  const t = await target(faults, variant);
   try {
     return await t.run(catalogue);
   } finally {
@@ -177,19 +209,42 @@ function faultsToTests(): Map<string, Set<string>> {
 }
 
 const built = new Set(CATALOGUE.map((t) => t.id));
-// Faults every one of whose tests exists in the catalogue so far (the rest arrive in K3-d3).
+// Faults every one of whose tests exists in the catalogue.
 const checkable = [...faultsToTests()].filter(
   ([f, tests]) => f in FAULTS && [...tests].every((t) => built.has(t)),
 ) as [Fault, Set<string>][];
 
 describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
-  it("passes every test with no faults on, skipping none", { timeout: 300_000 }, async () => {
+  // Not applicable in the usual run: each has its own run below.
+  const elsewhere = ["modes.observe-controls", "approver.cross-device-device-mode"];
+
+  it("passes every test with no faults on, skipping none", { timeout: 420_000 }, async () => {
     const r = await runAgainst([]);
     expect(
-      r.tests.filter((t) => t.status !== "pass").map((t) => [t.id, t.status, t.reason]),
+      r.tests
+        .filter((t) => t.status !== "pass" && !(t.status === "n/a" && elsewhere.includes(t.id)))
+        .map((t) => [t.id, t.status, t.reason]),
     ).toEqual([]);
     expect(r.tests.map((t) => t.id)).toEqual(CATALOGUE.map((t) => t.id));
-    expect(verdictLine(r)).toMatch(/ · \d+ pass, 0 fail, 0 skip$/);
+    expect(r.level).toBe(2);
+    expect(verdictLine(r)).toMatch(/ · \d+ pass, 0 fail, 0 skip, 2 n\/a$/);
+  });
+
+  it(
+    "passes the observe-mode test in observe mode, running only that",
+    { timeout: 60_000 },
+    async () => {
+      const r = await runAgainst([], undefined, "observe");
+      expect(r.tests.map((t) => [t.id, t.status, t.reason])).toEqual([
+        ["modes.observe-controls", "pass", undefined],
+      ]);
+    },
+  );
+
+  it("passes the device-mode test in device mode", { timeout: 60_000 }, async () => {
+    const subset = CATALOGUE.filter((t) => t.id === "approver.cross-device-device-mode");
+    const r = await runAgainst([], subset, "device");
+    expect(r.tests.map((t) => [t.status, t.reason])).toEqual([["pass", undefined]]);
   });
 
   it(
@@ -208,13 +263,13 @@ describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
   );
 
   it("checks every fault switch whose tests exist", () => {
-    expect(checkable.length).toBeGreaterThanOrEqual(38);
+    expect(checkable.length).toBeGreaterThanOrEqual(57);
   });
 
   for (const [fault, tests] of checkable) {
     it(`catches ${fault} with ${[...tests].join(", ")}`, { timeout: 60_000 }, async () => {
       const subset = CATALOGUE.filter((t) => tests.has(t.id));
-      const r = await runAgainst([fault], subset);
+      const r = await runAgainst([fault], subset, variantOf(fault));
       const failed = r.tests.filter((t) => t.status === "fail").map((t) => t.id);
       expect(failed.length, `no test caught ${fault}: ${JSON.stringify(r.tests)}`).toBeGreaterThan(
         0,

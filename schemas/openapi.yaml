@@ -375,7 +375,9 @@ paths:
       summary: Return a test account and its test data to their starting state.
       description: |
         Removes the account's approver credentials, its tickets, any cool-down after a
-        decline, its rate-limit counters and its notification log, and restores the test data
+        decline, its rate-limit counters (and the per-network-address ones: in a test
+        environment the suite's requests all come from one address, CORE-15) and its
+        notification log, and restores the test data
         the configured gated actions use (for example, an invoice paid in the last run is
         unpaid again), so every action can be gated again. Audit records are kept: they are
         append-only (AUD-4). The suite calls this before enrolling

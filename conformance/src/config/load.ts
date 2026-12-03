@@ -71,6 +71,11 @@ export interface HgkConfig {
     delegated_env?: string;
     other_actor_env?: string;
   };
+  actor?: {
+    declare_headers?: Record<string, string>;
+    suspicious_headers?: Record<string, string>;
+  };
+  observe?: { notices?: string; toggle_probes?: RequestSpec[] };
   gated_actions: GatedAction[];
 }
 

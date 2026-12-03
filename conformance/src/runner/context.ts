@@ -8,12 +8,17 @@ import { Client, type Reply, type Send } from "./http.ts";
 
 export class TestFailure extends Error {}
 export class TestSkipped extends Error {}
+/** The requirement doesn't apply to this service (a feature it doesn't offer). */
+export class TestNotApplicable extends Error {}
 
 export const fail = (reason: string): never => {
   throw new TestFailure(reason);
 };
 export const skip = (reason: string): never => {
   throw new TestSkipped(reason);
+};
+export const notApplicable = (reason: string): never => {
+  throw new TestNotApplicable(reason);
 };
 
 export interface AuditRecord {

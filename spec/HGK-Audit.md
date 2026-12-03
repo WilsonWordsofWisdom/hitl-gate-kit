@@ -25,7 +25,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 | `outcome` | What happened: `executed`, `blocked`, `error` |
 | `reason` | Why: for example `declined`, `superseded`, `payload_mismatch`, `policy`, `decision_error` |
 | `ip_hmac` and `ip_key_id` | The network address as a keyed HMAC, and which key (AUD-3) |
-| `prev_hash` | The previous record's hash, when records are chained (AUD-4) |
+| `prev_hash` | The previous record's hash, when records are chained (AUD-4): base64url(SHA-256(JCS(previous record))), as in HGK-Core section 6 |
 
 ## 2. Requirements
 
@@ -66,7 +66,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 
 **Level 2.** Audit records MUST be tamper-evident, in one of two ways:
 
-1. **chained:** each record carries the hash of the previous record in its stream (`prev_hash`), so a changed, removed or reordered record breaks the chain; or
+1. **chained:** each record carries the hash of the previous record in its stream (`prev_hash`), so a changed, removed or reordered record breaks the chain. The hash MUST be computed over the previous record exactly as exported, with the JSON Canonicalization Scheme (RFC 8785), SHA-256 and base64url without padding (HGK-Core section 6, steps 5 and 6), so anyone can check the chain; or
 2. **append-only store:** the records go to a store the service itself can't change or delete (write-once storage, or a log service where the service's credentials can only append).
 
 The deployment declares which it uses in the conformance configuration.
