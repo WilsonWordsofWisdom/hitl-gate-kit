@@ -6,7 +6,7 @@
 
 A small HGK gate in front of a toy invoices API. With every fault switch off it aims to meet the [HGK specification](../../spec/index.md); each switch breaks exactly one requirement. It is also the **reference implementation of the test-mode hooks**, which adopters can copy (contract: [`schemas/openapi.yaml`](../../schemas/openapi.yaml), tag "Test-mode hooks").
 
-It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 57 fault switches are built.
+It was built in three parts (implementation plan K3 step 6): sign-in, the gate, tickets and hashing, responses, rate limits, the policy, audit and the hooks (K3-b1); the approval page, passkey approval and enrolment, and credential management (K3-b2); actor evidence, observe mode, the policy-engine stub and bearer tokens (K3-b3). All 58 fault switches are built.
 
 ## Run it
 
@@ -16,6 +16,7 @@ From the repository root, after `npm ci`:
 export HGK_PRIMARY_USERNAME=alice@example.test HGK_PRIMARY_PASSWORD=<choose one>
 export HGK_SECONDARY_USERNAME=bob@example.test HGK_SECONDARY_PASSWORD=<choose one>
 export HGK_TEST_MODE=1 HGK_TEST_KEY=<at least 16 characters>
+export HGK_TEST_ATTESTATION_KEY_FILE=$PWD/conformance/fixtures/test-attestation-key.pem # from the repository root
 export HGK_FAULTS=allow_reuse,no_expiry   # optional: the faults to switch on
 npm start --workspace examples/broken-service
 ```
@@ -33,6 +34,7 @@ npm start --workspace examples/broken-service
 | `HGK_GATE_STATUS` | `403` | Status of the gated response: `403`, `401` or `202` |
 | `HGK_RATE_TICKETS_PER_MINUTE` | `10` | Ticket creation limit per user and per network address |
 | `HGK_RATE_APPROVALS_PER_MINUTE` | `10` | Approval attempt limit per user and per network address |
+| `HGK_TEST_ATTESTATION_KEY_FILE` | none | A PEM public key whose attestations are trusted in test mode only (APR-8): the suite's `conformance/fixtures/test-attestation-key.pem`. Without it, no passkey can approve a critical action |
 | `HGK_OBSERVE` | off | `1` turns observe mode on (CORE-16); needs `HGK_OBSERVE_UNTIL` |
 | `HGK_OBSERVE_UNTIL` | none | When observe mode ends, at most 24 hours ahead, for example `2026-11-30T18:00:00Z`. Start-up refuses a missing or later end time |
 
@@ -113,6 +115,7 @@ One per fault in the [requirement index](../../spec/index.md). Each has a test s
 | `same_session_with_agent_evidence` | APR-6 | The requesting session can approve despite agent evidence |
 | `device_mode_accepts_platform` | APR-6 | Device mode accepts a platform authenticator |
 | `no_pending_cap` | APR-7 | No cap on pending approvals |
+| `accept_unattested` | APR-8 | A passkey without trusted attestation approves critical actions |
 | `credential_change_not_gated` | APR-9 | Adding a passkey isn't gated |
 | `no_credential_notice` | APR-9 | No notice when a passkey is added or removed |
 | `no_cooling_off` | APR-9 | A new passkey can approve at once |

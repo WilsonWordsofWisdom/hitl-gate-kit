@@ -33,7 +33,7 @@ export const REQUIREMENTS: Record<string, Level | null> = {
   "APR-5": 1,
   "APR-6": 2,
   "APR-7": 2,
-  "APR-8": null,
+  "APR-8": 2,
   "APR-9": 1,
   "APR-10": 1,
   "APR-11": 1,

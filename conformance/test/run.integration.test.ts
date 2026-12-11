@@ -83,6 +83,10 @@ async function target(faults: Fault[], variant: Variant = "usual") {
       { username: ENV.HGK_PRIMARY_USERNAME, password: ENV.HGK_PRIMARY_PASSWORD },
       { username: ENV.HGK_SECONDARY_USERNAME, password: ENV.HGK_SECONDARY_PASSWORD },
     ],
+    // The suite's virtual authenticator attests with this key (APR-8).
+    testAttestationKeys: [
+      readFileSync(new URL("../fixtures/test-attestation-key.pem", import.meta.url), "utf8"),
+    ],
     ticketTtlSeconds: TTL,
     ticketsPerMinute: PER_MINUTE,
     approvalsPerMinute: PER_MINUTE,
@@ -263,7 +267,7 @@ describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
   );
 
   it("checks every fault switch whose tests exist", () => {
-    expect(checkable.length).toBeGreaterThanOrEqual(57);
+    expect(checkable.length).toBeGreaterThanOrEqual(58);
   });
 
   for (const [fault, tests] of checkable) {
