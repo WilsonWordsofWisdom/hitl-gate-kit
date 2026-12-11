@@ -1,4 +1,5 @@
 // Starts broken-service from environment variables. See README.md.
+import { readFileSync } from "node:fs";
 import { FAULTS, parseFaults } from "./faults.ts";
 import { loadPolicy } from "./policy.ts";
 import { createService } from "./service.ts";
@@ -31,6 +32,11 @@ const { server } = createService({
   faults,
   policy,
   ...(observe ? { observe } : {}),
+  // APR-8: an attestation key trusted in test mode only, such as the suite's
+  // conformance/fixtures/test-attestation-key.pem.
+  ...(env.HGK_TEST_ATTESTATION_KEY_FILE
+    ? { testAttestationKeys: [readFileSync(env.HGK_TEST_ATTESTATION_KEY_FILE, "utf8")] }
+    : {}),
   users: [
     { username: required("HGK_PRIMARY_USERNAME"), password: required("HGK_PRIMARY_PASSWORD") },
     { username: required("HGK_SECONDARY_USERNAME"), password: required("HGK_SECONDARY_PASSWORD") },

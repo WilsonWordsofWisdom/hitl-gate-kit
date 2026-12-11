@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 75 tests for every Level 1 and Level 2 requirement. **Coming:** the reports and the Docker image.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. **Coming:** the reports and the Docker image.
 
 ## Adopting the suite
 
@@ -20,6 +20,7 @@ Who this is for: a developer connecting their own service to the suite. At the e
 | **Passkey (WebAuthn) approval** on your approval page, or a person to approve by hand | The `webauthn-virtual` driver approves with a virtual authenticator in a browser; the `manual` driver waits for a person | Yes |
 | **Gated actions over HTTP with JSON bodies** that answer with the gated response | The tests send each action, expect the response in [HGK-Core section 5](../spec/HGK-Core.md), then approve and retry | Yes |
 | **Test-mode hooks** (section 4) | Some requirements can't be observed from outside without them | Yes: contract in [`schemas/openapi.yaml`](../schemas/openapi.yaml) |
+| **The suite's attestation key, trusted in test mode only** | Critical actions need an attested passkey (APR-8). The `webauthn-virtual` driver's passkeys attest with Chrome's virtual-authenticator key, [`fixtures/test-attestation-key.pem`](fixtures/test-attestation-key.pem); its private key is public, so trust it only while the test-mode hooks are on | Yes |
 
 ### 2. Describe your service
 

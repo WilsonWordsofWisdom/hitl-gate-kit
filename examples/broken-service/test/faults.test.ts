@@ -354,6 +354,14 @@ describe("HGK-Approver faults", () => {
     expect(fourth.json.status).toBe("requires_human_approval");
   });
 
+  fault("accept_unattested", "a passkey without attestation approves a payment", async () => {
+    const s = await start(["accept_unattested"]);
+    const cookie = await s.login();
+    const auth = await s.enrol(cookie, PRIMARY, new SoftAuthenticator(), { attestation: "none" });
+    const pay = await s.requestPayment(cookie);
+    expect((await s.approveWith(await s.login(), pay, auth)).approve.status).toBe(200);
+  });
+
   fault("credential_change_not_gated", "a second passkey is added without approval", async () => {
     const { s, cookie } = await ready(["credential_change_not_gated"]);
     const opts = await s.call("/webauthn/register/options", { cookie, body: {} });

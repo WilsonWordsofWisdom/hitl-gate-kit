@@ -1,7 +1,13 @@
 // A software WebAuthn authenticator for broken-service's tests: an ES256 key pair,
-// "none" attestation, and assertions signed like a real authenticator's. It also
+// packed attestation from a test key the service trusts in test mode (APR-8), or
+// "none", and assertions signed like a real authenticator's. It also
 // lets a test misbehave (no user verification, another origin) to check refusals.
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
+import { attestationCertificate } from "../../../conformance/src/runner/soft-authenticator.ts";
+
+/** The attestation key the test service trusts (helpers.ts passes its public key). */
+export const TEST_ATTESTATION = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const TEST_CERT = attestationCertificate(TEST_ATTESTATION.privateKey, TEST_ATTESTATION.publicKey);
 
 // Minimal CBOR encoder: unsigned and negative integers, byte and text strings, maps.
 function head(major: number, n: number): Buffer {
@@ -10,13 +16,18 @@ function head(major: number, n: number): Buffer {
   if (n < 65536) return Buffer.from([(major << 5) | 25, n >> 8, n & 255]);
   throw new Error("too long");
 }
-function cbor(v: number | string | Uint8Array | Map<number | string, unknown>): Buffer {
+function cbor(v: number | string | Uint8Array | unknown[] | Map<number | string, unknown>): Buffer {
   if (typeof v === "number") return v >= 0 ? head(0, v) : head(1, -1 - v);
   if (typeof v === "string") {
     const b = Buffer.from(v, "utf8");
     return Buffer.concat([head(3, b.length), b]);
   }
   if (v instanceof Uint8Array) return Buffer.concat([head(2, v.length), Buffer.from(v)]);
+  if (Array.isArray(v))
+    return Buffer.concat([
+      head(4, v.length),
+      ...v.map((x) => cbor(x as Parameters<typeof cbor>[0])),
+    ]);
   const parts = [head(5, v.size)];
   for (const [k, val] of v) parts.push(cbor(k), cbor(val as Parameters<typeof cbor>[0]));
   return Buffer.concat(parts);
@@ -29,6 +40,7 @@ export interface AuthenticatorOptions {
   userVerified?: boolean;
   origin?: string;
   attachment?: "platform" | "cross-platform";
+  attestation?: "trusted" | "none"; // registration only; default trusted
 }
 
 export class SoftAuthenticator {
@@ -82,10 +94,32 @@ export class SoftAuthenticator {
   register(options: { challenge: string }, o: AuthenticatorOptions = {}) {
     const uv = o.userVerified ?? true;
     const authData = this.authData(0x01 | (uv ? 0x04 : 0) | 0x40, true);
+    const clientData = this.clientData(
+      "webauthn.create",
+      options.challenge,
+      o.origin ?? this.origin,
+    );
+    const trusted = (o.attestation ?? "trusted") === "trusted";
     const attestationObject = cbor(
       new Map<string, unknown>([
-        ["fmt", "none"],
-        ["attStmt", new Map()],
+        ["fmt", trusted ? "packed" : "none"],
+        [
+          "attStmt",
+          trusted
+            ? new Map<string, unknown>([
+                ["alg", -7],
+                [
+                  "sig",
+                  sign(
+                    "sha256",
+                    Buffer.concat([authData, sha(clientData)]),
+                    TEST_ATTESTATION.privateKey,
+                  ),
+                ],
+                ["x5c", [TEST_CERT]],
+              ])
+            : new Map(),
+        ],
         ["authData", authData],
       ]),
     );
@@ -96,9 +130,7 @@ export class SoftAuthenticator {
       authenticatorAttachment: o.attachment ?? "platform",
       clientExtensionResults: {},
       response: {
-        clientDataJSON: b64(
-          this.clientData("webauthn.create", options.challenge, o.origin ?? this.origin),
-        ),
+        clientDataJSON: b64(clientData),
         attestationObject: b64(attestationObject),
         transports: ["internal"],
       },

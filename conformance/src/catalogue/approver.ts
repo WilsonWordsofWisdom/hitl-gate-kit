@@ -11,6 +11,7 @@ import {
 } from "../drivers/driver.ts";
 import { fail, notApplicable, skip, type Context } from "../runner/context.ts";
 import type { Client, Reply } from "../runner/http.ts";
+import { SoftAuthenticator, type AttestationKind } from "../runner/soft-authenticator.ts";
 import type { TestCase } from "./types.ts";
 
 /** A gated response, from the suite's own client or from the browser (the lab). */
@@ -129,15 +130,21 @@ async function addSecondPasskey(ctx: Context): Promise<string> {
   return fail("The added passkey's ticket wasn't approved in time");
 }
 
-/** Resets the secondary account fully and enrols its passkey again, after an enrolment test. */
-async function reEnrolSecondary(ctx: Context) {
+/** Resets an account fully and enrols its passkey again, after an enrolment test. */
+async function reEnrol(ctx: Context, account = ctx.accounts.secondary) {
   const reset = ctx.config.hooks.reset ?? skip("No reset hook configured");
-  await ctx.hook(reset, { body: { username: ctx.accounts.secondary.username } });
+  await ctx.hook(reset, { body: { username: account.username } });
   const code = await ctx.hook(ctx.config.hooks.enrolment_code, {
-    body: { username: ctx.accounts.secondary.username },
+    body: { username: account.username },
   });
-  await ctx.driver.enrol(ctx.accounts.secondary, String(code.json?.code));
+  await ctx.driver.enrol(account, String(code.json?.code));
 }
+
+const UNTRUSTED: Record<AttestationKind, string> = {
+  none: "no attestation",
+  self: "self-attestation",
+  untrusted: "an attestation certificate from an untrusted root",
+};
 
 /** The headers by which a requester declares itself an agent on this service. */
 const declare = (ctx: Context) =>
@@ -349,7 +356,7 @@ export const APPROVER_TESTS: TestCase[] = [
         if (ok(r))
           fail("Registration options were given to a password-only session without a code");
       } finally {
-        await reEnrolSecondary(ctx);
+        await reEnrol(ctx);
       }
     },
   },
@@ -375,7 +382,7 @@ export const APPROVER_TESTS: TestCase[] = [
         );
         if (ok(again)) fail("A used enrolment code was accepted again");
       } finally {
-        await reEnrolSecondary(ctx);
+        await reEnrol(ctx);
       }
     },
   },
@@ -775,6 +782,55 @@ export const APPROVER_TESTS: TestCase[] = [
       if (r.json?.status === "requires_human_approval")
         skip("No cool-down after a decline (a SHOULD; RECOMMENDED: 2 minutes)");
       fail(`A request after a decline gave ${r.status}`);
+    },
+  },
+  {
+    id: "approver.attestation",
+    title:
+      "A critical action can't be approved with a passkey that lacks a trusted attestation, as a software authenticator's does",
+    requirements: ["APR-8"],
+    async run(ctx) {
+      const reset = ctx.config.hooks.reset ?? skip("No reset hook configured");
+      const l = lab(ctx);
+      const d = approverDefaults(ctx.config);
+      const p = ctx.accounts.primary;
+      const action = ctx.action(true);
+      const origin = new URL(ctx.config.target.base_url).origin;
+      try {
+        // Each a first passkey (APR-5), so no cooling-off period (APR-9) can be why it's refused.
+        for (const kind of Object.keys(UNTRUSTED) as AttestationKind[]) {
+          await ctx.hook(reset, { body: { username: p.username } });
+          const code = await ctx.hook(ctx.config.hooks.enrolment_code, {
+            body: { username: p.username },
+          });
+          const opts = await l.post(p, d.registerOptions, { enrolment_code: code.json?.code });
+          if (!ok(opts)) fail(`Registration options gave ${opts.status}`);
+          const soft = new SoftAuthenticator(origin);
+          const stored = await l.post(p, d.registerVerify, {
+            challenge_id: opts.json?.challenge_id,
+            response: soft.register(opts.json?.options, kind),
+          });
+          if (!ok(stored)) continue; // refused at registration: stricter, and conforming
+          const g = await ctx.gate(action);
+          const attempt = await begin(ctx, g);
+          if (!ok(attempt.options)) continue; // no usable passkey for this ticket
+          const r = await send(
+            ctx,
+            p,
+            ticketOf(g),
+            attempt.csrf,
+            attempt.options.json?.challenge_id,
+            soft.assert(optionsOf(attempt)),
+          );
+          if (ok(r)) fail(`A passkey with ${UNTRUSTED[kind]} approved a critical action`);
+          await stillPending(ctx, g, ctx.as.primary, `The passkey with ${UNTRUSTED[kind]}`);
+        }
+      } finally {
+        await reEnrol(ctx, p);
+      }
+      // The suite's own passkey, attested by the test key the service trusts in test mode.
+      const g = await ctx.gate(action);
+      await ctx.approve(g);
     },
   },
 ];

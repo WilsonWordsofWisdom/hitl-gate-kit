@@ -77,7 +77,7 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 | Level | Requires | Typical use |
 |---|---|---|
 | **Level 1** | HGK-Core except the Level 2 items below, POL-1 and POL-2, ACT-1, plus one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11, and APR-12 (delegated authority never approves) | Minimum for production |
-| **Level 2** | Level 1, plus HGK-Audit (AUD-1 to AUD-6), ACT-2 to ACT-4 (evidence precedence, escalate-only, delegated tokens where accepted), CORE-15 (rate limits), CORE-16 (observe controls), CORE-18 and CORE-19 (approval flooding and guessing), APR-6 (approval away from the requesting session whenever there is agent evidence) and the APR-7 pending-approval cap | Recommended |
+| **Level 2** | Level 1, plus HGK-Audit (AUD-1 to AUD-6), ACT-2 to ACT-4 (evidence precedence, escalate-only, delegated tokens where accepted), CORE-15 (rate limits), CORE-16 (observe controls), CORE-18 and CORE-19 (approval flooding and guessing), APR-6 (approval away from the requesting session whenever there is agent evidence) the APR-7 pending-approval cap, and APR-8 (critical actions approved only with an attested authenticator) | Recommended |
 | **Level 3** | Level 2, plus the MCP profile and, where relevant, protocol identity checks (Web Bot Auth strict, Poppy) | Systems open to agent protocols |
 
 The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](architecture.md) section 4 and become normative in the specification ([spec/](../spec/)) during K2, traced in [spec/index.md](../spec/index.md).

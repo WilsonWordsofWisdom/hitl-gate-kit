@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { AuditRecord } from "../src/audit.ts";
 import { loadPolicy } from "../src/policy.ts";
+import { SoftAuthenticator as Forged } from "../../../conformance/src/runner/soft-authenticator.ts";
 import { SoftAuthenticator } from "./authenticator.ts";
 import { PRIMARY, SECONDARY, start } from "./helpers.ts";
 
@@ -94,6 +95,32 @@ describe("approving with a passkey", () => {
     const b = await s.requestPayment(cookie, PAY, "INV-1002");
     const { approve } = await s.approveWith(cookie, b, auth, { challengeFrom: a });
     expect(approve.json.reason).toBe("challenge_mismatch");
+  });
+
+  it("refuses a passkey without trusted attestation for a critical action (APR-8)", async () => {
+    for (const kind of ["none", "self", "untrusted"] as const) {
+      const s = await start();
+      const cookie = await s.login();
+      const soft = new Forged("http://localhost:8080");
+      const code = (
+        await s.hook("/hgk-test/enrolment-code", { body: { username: PRIMARY.username } })
+      ).json.code as string;
+      const opts = await s.call("/webauthn/register/options", {
+        cookie,
+        body: { enrolment_code: code },
+      });
+      const stored = await s.call("/webauthn/register/verify", {
+        cookie,
+        body: {
+          challenge_id: opts.json.challenge_id,
+          response: soft.register(opts.json.options, kind),
+        },
+      });
+      expect(stored.status).toBe(200);
+      const pay = await s.requestPayment(cookie);
+      const { approve } = await s.approveWith(await s.login(), pay, soft as never);
+      expect(approve.json.reason, kind).toBe("not_attested");
+    }
   });
 
   it("refuses another account's passkey, and an assertion without user verification (APR-2)", async () => {

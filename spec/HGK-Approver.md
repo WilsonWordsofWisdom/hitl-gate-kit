@@ -91,13 +91,21 @@ Where the approval channel is not origin-bound (OIDC with a phishable method, CI
 - **Source:** prototype gap H4; security review SA-14.
 - **Tested by:** `approver.confirmation-code`, `approver.pending-cap`, `approver.decline-cooldown`.
 
-### APR-8: Attestation policy
+### APR-8: Attested authenticators for critical actions
 
-**MAY.** Where the user population allows it, a service MAY require authenticator attestation and accept only approved authenticator models.
+**MUST at Level 2 for `critical` actions; MAY for other actions.** A software authenticator that an agent controls can pass every other check in this part: it signs real assertions, and it reports user verification however it likes. Attestation is how the service learns what made the credential.
 
-- **Rationale:** attestation can exclude software authenticators an agent controls, at the cost of excluding some users.
-- **Source:** prototype gap H5.
-- **Tested by:** `approver.attestation` (skipped unless the configuration declares an attestation policy).
+1. **Critical actions need a trusted attestation.** At Level 2, the gate MUST refuse an approval of a `critical` action (HGK-Policy) unless the credential's registration carried a full attestation (an attestation certificate chain, `x5c` or the format's equivalent) that verified against a trust anchor in the service's attestation policy: a root certificate or attestation key of an authenticator model the service has approved. Registrations with `none` attestation, self-attestation, or a chain to an anchor not in the policy MUST NOT approve critical actions. A service MAY refuse such credentials at registration instead.
+2. **The policy is declared.** The service's attestation policy (its trust anchors, or the FIDO Metadata Service with the authenticator certification levels it accepts) MUST be part of its declared configuration, and SHOULD prefer device-bound authenticators with biometric user verification (APR-6). A credential whose authenticator model is later revoked or downgraded in the policy MUST stop approving critical actions.
+3. **Accessible fallback.** Many people's passkeys can't be attested: synced passkeys usually send `none`. A service MUST offer an accessible way to approve critical actions for people without an attested authenticator, for example issuing a security key, or approval at a branch or by phone with identity checks. Any such route is an approver profile the policy names for the action (APR-11), is audited, and is never available to the requesting session (APR-6, APR-12).
+4. **Test anchors only in test mode.** A trust anchor used for conformance testing, such as the HGK suite's virtual-authenticator key (`conformance/fixtures/test-attestation-key.pem`, whose private key is public), MUST be trusted only while the test-mode hooks are enabled (the hooks contract, `schemas/openapi.yaml`), never in production.
+5. **Existing credentials.** A credential registered without a trusted attestation, including any registered before the service adopted this requirement, can't approve critical actions until the person enrols an attested one (APR-5, APR-9).
+
+*Limits:* attestation proves which authenticator model made the credential, not who is using it. It doesn't stop an agent that knows the device PIN, where the authenticator accepts one, or a person who approves without reading; APR-4, APR-6 and APR-7 address those. The identity-provider profiles (sections 5 and 6) meet this requirement through the identity provider's own authenticator policy, and are Draft.
+
+- **Rationale:** an agent driving the person's computer can create a software passkey on the real origin and approve its own requests; only attestation lets the server refuse it.
+- **Source:** prototype gap H5; owner decision 2026-12-03 (attestation required for critical actions at Level 2).
+- **Tested by:** `approver.attestation`.
 
 ### APR-9: Credential management and recovery are gated
 
@@ -167,7 +175,7 @@ Each refused approval submission for a ticket counts towards the ticket's failed
 ### 4.1 Registration
 
 - `userVerification: "required"`; discoverable credentials (`residentKey: "required"`) RECOMMENDED.
-- `attestation: "none"` unless an attestation policy applies (APR-8).
+- `attestation: "direct"` (or `"enterprise"` where the service manages the authenticators), and the attestation statement verified against the attestation policy (APR-8). The credential records whether it has a trusted attestation, and which anchor.
 - The enrolment rules of APR-5 apply; the credential records how it was enrolled (enrolment code or existing credential), when, and from when it can approve (APR-9).
 
 ### 4.2 Approval ceremony

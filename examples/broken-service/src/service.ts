@@ -7,7 +7,15 @@
 // approval and enrolment, credential management (APR-1 to APR-11, CORE-8, CORE-19).
 // K3-b3: actor evidence (ACT-2, ACT-3), observe mode (CORE-16), the policy-engine
 // stub (POL-2), bearer tokens (CORE-10) and minimised evidence (AUD-6).
-import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  X509Certificate,
+  createHash,
+  createHmac,
+  createPublicKey,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
   generateAuthenticationOptions,
@@ -17,6 +25,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { decodeAttestationObject } from "@simplewebauthn/server/helpers";
 import { APPROVAL_HEADERS, APPROVE_JS, approvalPage, isDisguised } from "./approval-page.ts";
 import { AuditLog, AuditWriteFailed, type AuditInput } from "./audit.ts";
 import type { Faults } from "./faults.ts";
@@ -37,6 +46,9 @@ export interface ServiceOptions {
   approvalsPerMinute?: number;
   // Observe mode (CORE-16): set only by deployment configuration, with an end time.
   observe?: { until: number | null };
+  // Attestation keys trusted only in test mode (APR-8): the suite's virtual
+  // authenticator key (conformance/fixtures/test-attestation-key.pem), as SPKI PEM.
+  testAttestationKeys?: string[];
   // Behaviour-signal weights and the score at which a requester is a suspected agent.
   signals?: { weights: Record<string, number>; threshold: number };
   now?: () => number;
@@ -84,6 +96,7 @@ export interface Credential {
   createdAt: number;
   usableFrom: number; // after the cooling-off period (APR-9)
   enrolledVia: "enrolment_code" | "existing_credential" | "password";
+  attested: boolean; // a trusted attestation at registration (APR-8)
 }
 
 interface Account {
@@ -252,6 +265,11 @@ export function createService(o: ServiceOptions) {
   const secureCookie = o.origin.startsWith("https://");
   const rpID = new URL(o.origin).hostname;
   const csrfKey = randomBytes(32);
+  // APR-8: the attestation keys trusted. This demo trusts no production roots, and its
+  // test keys only in test mode.
+  const attestationKeys = (o.testMode ? (o.testAttestationKeys ?? []) : []).map((pem) =>
+    createPublicKey(pem).export({ type: "spki", format: "der" }).toString("base64"),
+  );
 
   const audit = new AuditLog(faults, now);
   const sessions = new Map<string, Session>();
@@ -754,6 +772,19 @@ export function createService(o: ServiceOptions) {
     }
     if (!result.verified) throw new HttpError(400, { error: "invalid_registration" });
     const c = result.registrationInfo.credential;
+    // APR-8: attested only by a full attestation (x5c) whose certificate key is trusted.
+    // The library has checked its signature; with no roots it doesn't check the chain.
+    const x5c = decodeAttestationObject(result.registrationInfo.attestationObject)
+      .get("attStmt")
+      .get("x5c");
+    const attested =
+      result.registrationInfo.fmt !== "none" &&
+      !!x5c?.[0] &&
+      attestationKeys.includes(
+        new X509Certificate(Buffer.from(x5c[0])).publicKey
+          .export({ type: "spki", format: "der" })
+          .toString("base64"),
+      );
     return {
       challengeId,
       credential: {
@@ -762,6 +793,7 @@ export function createService(o: ServiceOptions) {
         publicKey: new Uint8Array(c.publicKey),
         counter: c.counter,
         transports: c.transports ?? [],
+        attested,
       },
     };
   }
@@ -822,7 +854,7 @@ export function createService(o: ServiceOptions) {
       rpID,
       userName: user?.username ?? session.userId,
       userID: new TextEncoder().encode(session.userId),
-      attestationType: "none",
+      attestationType: "direct", // APR-8
       excludeCredentials: userCredentials(session.userId).map((c) => ({
         id: c.id,
         transports: c.transports,
@@ -1445,6 +1477,9 @@ export function createService(o: ServiceOptions) {
       return refuse(t, session, "unknown_credential");
     if (cred.usableFrom > now() && !faults.has("no_cooling_off"))
       return refuse(t, session, "cooling_off");
+    // APR-8: a critical action needs a passkey with a trusted attestation.
+    if (isCritical(o.policy, t.action) && !cred.attested && !faults.has("accept_unattested"))
+      return refuse(t, session, "not_attested");
     // APR-6 device mode: only an authenticator on another device.
     if (
       crossDevice === "device" &&

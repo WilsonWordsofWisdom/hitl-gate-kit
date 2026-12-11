@@ -7,7 +7,7 @@ import { afterEach } from "vitest";
 import { parseFaults, type Fault } from "../src/faults.ts";
 import { loadPolicy } from "../src/policy.ts";
 import { createService, type ServiceOptions } from "../src/service.ts";
-import { SoftAuthenticator, type AuthenticatorOptions } from "./authenticator.ts";
+import { SoftAuthenticator, TEST_ATTESTATION, type AuthenticatorOptions } from "./authenticator.ts";
 
 export const PRIMARY = { username: "alice@example.test", password: "a".repeat(12) };
 export const SECONDARY = { username: "bob@example.test", password: "b".repeat(12) };
@@ -32,6 +32,9 @@ export async function start(
     faults: parsed,
     policy: loadPolicy(new URL("../policy.yaml", import.meta.url), parsed),
     users: [PRIMARY, SECONDARY],
+    testAttestationKeys: [
+      TEST_ATTESTATION.publicKey.export({ type: "spki", format: "pem" }).toString(),
+    ],
     ...(clock ? { now: () => clock.t } : {}),
     ...rest,
   });
@@ -102,7 +105,12 @@ export async function start(
     call(path, { ...init, headers: { "hgk-test-key": init.key ?? TEST_KEY } });
 
   /** Enrols a first passkey with an enrolment code from the hook (APR-5). */
-  async function enrol(cookie: string, user = PRIMARY, auth = new SoftAuthenticator()) {
+  async function enrol(
+    cookie: string,
+    user = PRIMARY,
+    auth = new SoftAuthenticator(),
+    o: AuthenticatorOptions = {},
+  ) {
     const code = (await hook("/hgk-test/enrolment-code", { body: { username: user.username } }))
       .json.code as string;
     const opts = await call("/webauthn/register/options", {
@@ -113,7 +121,7 @@ export async function start(
     const options = opts.json.options as { challenge: string };
     const verify = await call("/webauthn/register/verify", {
       cookie,
-      body: { challenge_id: opts.json.challenge_id, response: auth.register(options) },
+      body: { challenge_id: opts.json.challenge_id, response: auth.register(options, o) },
     });
     if (verify.status !== 200) throw new Error(`register verify: ${verify.status}`);
     return auth;

@@ -53,6 +53,7 @@ export const FAULTS = {
     "APR-6: the requesting session can approve despite agent evidence",
   device_mode_accepts_platform: "APR-6: device mode accepts a platform authenticator",
   no_pending_cap: "APR-7: no cap on pending approvals",
+  accept_unattested: "APR-8: a passkey without trusted attestation approves critical actions",
   credential_change_not_gated: "APR-9: adding a passkey isn't gated",
   no_credential_notice: "APR-9: no notice when a passkey is added or removed",
   no_cooling_off: "APR-9: a new passkey can approve at once",

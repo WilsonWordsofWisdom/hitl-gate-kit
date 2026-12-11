@@ -11,7 +11,7 @@ Format: [design document](../docs/design.md), section 4. Sources: prototype cont
 | Level | Requires |
 |---|---|
 | **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; ACT-1; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11; APR-12 |
-| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3, ACT-4 (when the service accepts delegated tokens); APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; HGK-Audit (AUD-1 to AUD-6) |
+| **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3, ACT-4 (when the service accepts delegated tokens); APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; APR-8 (attested authenticators for approving critical actions); HGK-Audit (AUD-1 to AUD-6) |
 | **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v0.3) |
 
 ## HGK-Core
@@ -62,7 +62,7 @@ Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profi
 | [APR-5](HGK-Approver.md#apr-5-enrolling-an-approver-credential) | Approver | MUST | 1 | W12, H1, SA-4 | `approver.enrolment-password-only-refused`, `approver.enrolment-code-single-use`, `approver.enrolment-later-credential-gated` | `password_enrols_credential` |
 | [APR-6](HGK-Approver.md#apr-6-a-different-device-when-an-agent-may-be-in-the-browser) | Approver | SHOULD; MUST at Level 2 with agent evidence | 2 | H2, H3, SA-6, SA-8 | `approver.cross-device-session-mode`, `approver.cross-device-device-mode` (device mode only) | `same_session_with_agent_evidence`, `device_mode_accepts_platform` |
 | [APR-7](HGK-Approver.md#apr-7-approval-fatigue) | Approver | SHOULD; pending cap MUST at Level 2 | 2 (cap) | H4, SA-14 | `approver.confirmation-code`, `approver.pending-cap`, `approver.decline-cooldown` | `no_pending_cap` |
-| [APR-8](HGK-Approver.md#apr-8-attestation-policy) | Approver | MAY | – | H5 | `approver.attestation` | – |
+| [APR-8](HGK-Approver.md#apr-8-attested-authenticators-for-critical-actions) | Approver | MUST (critical actions); MAY (others) | 2 | H5, owner decision 2026-12-03 | `approver.attestation` | `accept_unattested` |
 | [APR-9](HGK-Approver.md#apr-9-credential-management-and-recovery-are-gated) | Approver | MUST; SHOULD (cooling-off) | 1 | SA-4 | `approver.credential-change-gated`, `approver.credential-notice`, `approver.cooling-off` | `credential_change_not_gated`, `no_credential_notice`, `no_cooling_off` |
 | [APR-10](HGK-Approver.md#apr-10-approval-page-hardening) | Approver | MUST | 1 | T8, SA-7, owner decision 2026-11-28 | `approver.page-headers`, `approver.csrf`, `approver.wrong-account-hidden`, `approver.unusual-characters-blocked` | `drop_page_headers`, `no_csrf`, `unusual_characters_allowed` |
 | [APR-11](HGK-Approver.md#apr-11-no-approval-method-downgrade) | Approver | MUST | 1 | SA-5 | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` | `accept_disallowed_profile` |
@@ -98,4 +98,4 @@ Normative text: [HGK-Audit.md](HGK-Audit.md). All of HGK-Audit is Level 2.
 
 ## Completeness check (K2 step 5)
 
-Every requirement ID above has a source and at least one conformance test. Fault switches marked "planned" are added to `broken-service` with their tests in K3-d. Two parts of requirements are checked by the assessor rather than by a test, because they can't be observed from outside: an append-only audit store (AUD-4) and the retention period (AUD-6). Tests that need a test-mode hook (CORE-3, POL-2, AUD-5) or are skipped unless configured (APR-6 `device` mode, APR-8, POL-2 without an engine) are noted in the specification.
+Every requirement ID above has a source and at least one conformance test. Fault switches marked "planned" are added to `broken-service` with their tests in K3-d. Two parts of requirements are checked by the assessor rather than by a test, because they can't be observed from outside: an append-only audit store (AUD-4) and the retention period (AUD-6). Tests that need a test-mode hook (CORE-3, POL-2, AUD-5) or are skipped unless configured (APR-6 `device` mode, POL-2 without an engine) are noted in the specification.

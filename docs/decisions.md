@@ -371,3 +371,34 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - **Black-box limits, stated in the tests:** the forged JWTs name the primary account by its user name, so a service whose `sub` is an internal ID refuses them either way; AUD-2 checks for the secrets the suite holds (cookies, passwords, bearer tokens, the test key), not enrolment codes or assertions; AUD-3 checks the suite's own addresses against clear text and plain SHA-256, SHA-1 and MD5 hashes; AUD-6 treats lists and objects in the signal headers as raw data.
 - **APR-8** (attestation, a MAY, in no level) has no test yet.
 - **`broken-service`:** the `ignore_act_claim` and `trust_unvalidated_act` switches (ACT-4), 57 in all.
+
+## 2026-12-03: Attested authenticators for critical actions (APR-8 at Level 2)
+
+**Decision (owner, 2026-12-03):** APR-8 changes from a MAY in no level to a **Level 2 MUST for `critical` actions**:
+
+- The gate refuses an approval of a critical action unless the credential's registration carried a full attestation that verified against a trust anchor in the service's declared attestation policy.
+- `none` attestation, self-attestation and chains to other anchors can't approve critical actions. A service may refuse them at registration instead.
+- The service must offer an accessible fallback route for people without an attested authenticator. The route is an approver profile the policy names, it is audited, and it is never available in the requesting session.
+- Test anchors are trusted only while the test-mode hooks are on.
+- Other actions may still be approved with unattested passkeys.
+
+**Why:** the owner asked whether an agent could copy or imitate the person's passkey. It can't extract a passkey from secure hardware. But an agent driving the person's computer can create a **software** passkey on the real origin. That passkey signs real assertions and reports user verification however it likes, so it passes APR-1 to APR-3 and APR-2's user-verification check. Only attestation lets the server tell it apart, and as a MAY it was required at no level.
+**Cost, accepted by the owner:** synced passkeys (iCloud Keychain, Google Password Manager) send `none` attestation. So at Level 2, people need a security key, a device-bound authenticator that attests, or the fallback route. A service relying on synced passkeys alone can't reach Level 2.
+**Not fixed by it (stated in the spec):** an agent that knows the device PIN, where the authenticator accepts one (APR-6 already prefers biometrics), and a person approving without reading (APR-4, APR-6, APR-7).
+**Owner choices:** a Level 2 MUST with a fallback (not an optional badge, not Level 3); the suite tests it with a test-only anchor; a separate PR before K3-e.
+
+**Delivered:**
+
+- **Specification:** APR-8 rewritten (HGK-Approver), and the WebAuthn profile registers with `attestation: "direct"` (section 4.1). The index's Level 2 row, the PRD and the architecture are updated.
+- **Test `approver.attestation`:** a software authenticator in the suite (`conformance/src/runner/soft-authenticator.ts`, no dependencies) registers the primary account's first passkey three ways: no attestation, self-attestation, and a certificate from an untrusted root. It tries to approve a critical action with each, and then the suite's own passkey must still approve one. The forged passkey is the account's first, so a cooling-off period (APR-9) can't be the reason the approval is refused. Afterwards the primary account's own passkey is enrolled again.
+- **Test anchor:** Chrome's virtual authenticator attests with a fixed key, but its self-signed "Chromium Batch Certificate" is regenerated on every run, so the anchor is the key rather than a certificate: `conformance/fixtures/test-attestation-key.pem`. Its private key is public (it is in Chromium), which is why the spec allows test anchors only in test mode. The assessor checks that.
+- **`broken-service`:** asks for direct attestation and records whether each credential's `x5c` key is a trusted test key. It trusts test keys only in test mode and no production roots, since it's a demo. It refuses critical approvals without one with `not_attested`, and gains the `accept_unattested` switch (58 in all). Its own test authenticator attests with a key generated on each run.
+
+**Sources:**
+
+- Apple developer forums: iCloud Keychain passkeys return `none` attestation with an all-zero AAGUID ([thread 739004](https://developer.apple.com/forums/thread/739004)).
+- FIDO developer list and the W3C WebAuthn adoption list: Google Password Manager passkeys carry no attestation, and there is no attestation model for synced passkeys ([fido-dev](https://groups.google.com/a/fidoalliance.org/g/fido-dev/c/nhpxExcofb8)).
+- The FIDO Alliance Metadata Service ([fidoalliance.org/metadata](https://fidoalliance.org/metadata/)), and Yubico's guide to using it in a relying party.
+- Checked locally: Chrome's virtual authenticator returns `packed` attestation with the same public key on every run.
+
+The first two are developer reports, not vendor documentation, so the behaviour may change. The specification relies on them only for the stated cost.
