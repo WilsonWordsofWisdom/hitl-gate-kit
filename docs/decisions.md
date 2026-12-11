@@ -434,3 +434,18 @@ The first two are developer reports, not vendor documentation, so the behaviour 
 - **Leak check:** the integration test fails if any test lacks evidence, or if any account password, the test key or a configured token appears anywhere in a full run's results.
 
 **Limit:** redaction is by known names and values. A service that returns some other secret in a reply (a personal detail, an internal ID) will have it in the report, so the README asks adopters to review a report before sharing it outside their organisation.
+
+## 2026-12-11: The suite's Docker image (K3-f, O4)
+
+**Decision (owner, 2026-12-11, O4):** the image is `ghcr.io/WilsonWordsofWisdom/hgk-conformance`. Container image names must be lower case, so it is written `ghcr.io/wilsonwordsofwisdom/hgk-conformance`.
+
+**Choices (for review):**
+
+- **Base image:** `node:26-bookworm-slim`, pinned by digest, with Playwright's headless Chromium and its system libraries installed in the image. Not Playwright's own image: it doesn't ship Node 26, which the suite needs (`.nvmrc`, type stripping). Dependabot proposes base image updates.
+- **Contents:** the suite's runtime dependencies from the lockfile (install scripts off), its source and the JSON Schemas. It runs as the unprivileged `node` user. `.dockerignore` lets in only what the Dockerfile copies, so `.env` files, history and reports never reach the build.
+- **Running it:** `--config` defaults to `HGK_CONFIG`, which the image sets to `/config/hgk.config.yaml`, so only the config file is mounted. A report written in the image gives the `docker run` command to reproduce it.
+- **Network:** a target on `http://localhost` is reached with `--network host` (Linux, or Docker Desktop with host networking turned on). Allowing other plain-http hosts, such as `host.docker.internal`, was not done: passkeys need a secure origin, so such a target couldn't run the approver tests anyway.
+- **CI:** a new Suite image job builds the image and runs `scripts/image-self-test.sh` twice against `broken-service`: with no faults it must reach Level 2, and with `no_rate_limit` it must not. The script also fails if a report is missing or holds any of the run's throwaway secrets. The job only builds; it never pushes. Every fault switch is already checked by the integration tests in the Conformance suite job (step 8's check).
+- **Not in this step:** publishing, image signing and the SBOM, which are the human-gated release (K6).
+
+**Local note:** on a network that inspects TLS (such as a corporate gateway), the image build can't download the browser until the gateway's CA certificate is trusted in the build. The Dockerfile doesn't add a way to do that; it was tested here with a build secret in a local copy of the Dockerfile.

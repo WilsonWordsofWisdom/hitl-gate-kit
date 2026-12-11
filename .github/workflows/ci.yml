@@ -81,6 +81,28 @@ jobs:
         working-directory: conformance
         run: node src/cli.ts check-config --config hgk.config.sample.yaml
 
+  image:
+    # The suite's Docker image (implementation plan K3 steps 7 and 8), built here and
+    # never pushed: publishing is a human-gated release step (K6).
+    name: Suite image self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install (lockfile only; broken-service runs on the runner)
+        run: npm ci
+      - name: Build the image
+        run: docker build -f conformance/Dockerfile -t hgk-conformance:ci .
+      - name: The image reaches Level 2 against broken-service with no faults
+        run: scripts/image-self-test.sh hgk-conformance:ci
+      - name: The image catches a fault and doesn't claim Level 2
+        run: scripts/image-self-test.sh hgk-conformance:ci no_rate_limit
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

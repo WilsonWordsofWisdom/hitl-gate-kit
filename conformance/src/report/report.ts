@@ -28,6 +28,8 @@ export interface Report {
   started_at: string;
   duration_ms: number;
   required_level: 1 | 2 | null;
+  /** The suite's Docker image, when it ran from one (HGK_IMAGE, set in the image). */
+  image?: string;
   /** Each requirement's level, null for optional ones (as in spec/index.md). */
   levels: Record<string, number | null>;
   result: RunResult | NotStarted;
@@ -52,6 +54,7 @@ export function buildReport(
     started_at: startedAt.toISOString(),
     duration_ms: Date.now() - startedAt.getTime(),
     required_level: requiredLevel,
+    ...(process.env.HGK_IMAGE ? { image: `${process.env.HGK_IMAGE}:${SUITE_VERSION}` } : {}),
     levels: REQUIREMENTS,
     result,
   };

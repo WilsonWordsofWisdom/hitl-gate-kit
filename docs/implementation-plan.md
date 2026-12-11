@@ -14,7 +14,7 @@
 
 | # | Needed by | Decision | Status |
 |---|---|---|---|
-| O4 | K3 | Container registry name for the suite image (`ghcr.io/<owner>/hgk-conformance`) | **Open** |
+| O4 | K3 | Container registry name for the suite image | **Decided (2026-12-11):** `ghcr.io/wilsonwordsofwisdom/hgk-conformance` |
 | O6 | v0.2 | Two identity providers to validate the OIDC step-up profile | **Open** |
 
 ## K0. Prerequisites
@@ -57,8 +57,8 @@
 4. Production guard: refuse a base URL marked as production without an explicit override. → verify: unit test. **Done (2026-11-30, K3-a).**
 5. Reporters: JUnit XML, JSON, self-contained HTML (from the signed-off mockup); `--require-level` exit code. → verify: report renders for pass, fail, skip and could-not-start runs. **Reports done (2026-12-11, K3-e1): `run --report-dir` writes HTML, JSON and JUnit XML, with the CORE-19 warning; `--require-level` was already in K3-c. Request and response evidence with redaction follows in K3-e2 (owner decision 2026-12-11).** **Evidence done (2026-12-11, K3-e2).**
 6. `examples/broken-service` with one switch per fault (allow reuse, skip the payload check, skip the state check, accept any account's approval, build URLs from the request, no expiry, no rate limit, observe with no end time…). Alongside it, the **test-mode hooks contract** (requests, responses, and how hooks stay off in production, including the failure-injection hooks for CORE-3, POL-2 and AUD-5) in `schemas/openapi.yaml`, with `broken-service` as the reference implementation adopters can copy (decision 2026-11-30). → verify: **every switch makes its matching test fail**; with no switches the service passes Level 2. **Built (2026-11-30, K3-b1 to K3-b3): all 53 switches, each with a service-level test; the "every switch makes its matching conformance test fail" check follows with the test catalogue (K3-d) and CI (K3-f).**
-7. Dockerfile and image. → verify: the suite runs from the image with only a config file mounted.
-8. CI: conformance self-test against `broken-service` on every pull request. → verify: CI fails if any fault goes undetected.
+7. Dockerfile and image. → verify: the suite runs from the image with only a config file mounted. **Done (2026-12-11, K3-f): `conformance/Dockerfile`; the image reaches Level 2 against `broken-service` with only the config, its environment variables and a reports folder mounted. Built in CI, not pushed: publishing is K6.**
+8. CI: conformance self-test against `broken-service` on every pull request. → verify: CI fails if any fault goes undetected. **Done (2026-12-11, K3-f): the integration tests (in the Conformance suite job since K3-d) fail if any of the 58 fault switches goes undetected; the new Suite image job runs the image against `broken-service` with no faults (Level 2) and with one (not Level 2).**
 
 ## K4. Validate against the prototype
 

@@ -1,0 +1,11 @@
+# Only what conformance/Dockerfile copies is needed; keep secrets, history and
+# local output out of the build context.
+**
+!package.json
+!package-lock.json
+!.npmrc
+!.nvmrc
+!conformance/package.json
+!examples/broken-service/package.json
+!schemas/
+!conformance/src/

@@ -1,0 +1,66 @@
+# The conformance suite's config for broken-service, as the image self-test uses it
+# (scripts/image-self-test.sh). Start broken-service as that script does: test mode,
+# 6-second tickets, 40 a minute rate limits and the suite's attestation key.
+# Credentials, the test key and tokens are in the environment variables named here.
+version: 1
+target: { base_url: "http://localhost:8080", environment: test }
+sign_in: { path: /login, username_field: email, password_field: password }
+accounts:
+  primary: { username_env: HGK_PRIMARY_USERNAME, password_env: HGK_PRIMARY_PASSWORD }
+  secondary: { username_env: HGK_SECONDARY_USERNAME, password_env: HGK_SECONDARY_PASSWORD }
+approver:
+  driver: webauthn-virtual
+  credential_add:
+    {
+      method: POST,
+      path: /api/account/credentials,
+      body: { challenge_id: "{challenge_id}", response: "{registration}" },
+    }
+gate:
+  external_policy_engine: true
+  audit_store: chained
+  observe_mode: false
+  rate_limits: { ticket_creation_per_minute: 40, approval_attempts_per_minute: 40 }
+hooks:
+  test_key_env: HGK_TEST_KEY
+  enrolment_code: /hgk-test/enrolment-code
+  policy_export: /hgk-test/policy
+  audit_export: /hgk-test/audit
+  notification_log: /hgk-test/notifications
+  inject: /hgk-test/inject
+  reset: /hgk-test/reset
+  ticket_lifetime_seconds: 6
+unlisted_action: { method: POST, path: "/api/invoices/INV-1002/archive", body: {} }
+tokens:
+  valid_env: HGK_TOKEN_VALID
+  foreign_env: HGK_TOKEN_FOREIGN
+  delegated_env: HGK_TOKEN_DELEGATED
+  other_actor_env: HGK_TOKEN_OTHER_ACTOR
+actor:
+  declare_headers: { X-Agent: "1" }
+  suspicious_headers:
+    { X-Signals: '{"webdriver":true,"keystroke_intervals":[120,120,120,120,120]}' }
+observe:
+  notices: /api/notices
+  toggle_probes: [{ method: POST, path: /api/admin/observe, body: {} }]
+gated_actions:
+  - name: pay_invoice
+    method: POST
+    path: "/api/invoices/{resource_id}/pay"
+    resource_id: INV-1001
+    body: { amount: "1250.00", currency: GBP }
+    critical: true
+    alternate_paths:
+      - {
+          method: POST,
+          path: "/api/v2/invoices/{resource_id}/pay",
+          body: { amount: "1250.00", currency: GBP },
+        }
+    state_change:
+      { method: POST, path: "/api/invoices/{resource_id}/edit", body: { payee: "{marker}" } }
+  - name: write_off_invoice
+    method: POST
+    path: "/api/invoices/{resource_id}/write-off"
+    resource_id: INV-1003
+    body: {}
+    profiles: [oidc]

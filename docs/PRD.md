@@ -103,7 +103,7 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 - **Step-up challenge:** RFC 9470 `WWW-Authenticate` header on the gated response.
 - **Delegated tokens:** an `act` claim (RFC 8693) in a validated token makes the request a declared agent and binds the ticket to that actor (ACT-4, CORE-10). No token can approve (APR-12).
 - **Authorization details:** identity-provider approvals send one `urn:hgk:gated-action:v1` object (RFC 9396) per ticket, pushed or signed (RFC 9126, RFC 9101), matched exactly on return and used once.
-- **Conformance suite:** TypeScript with Playwright, shipped as a Docker image (`ghcr.io/<owner>/hgk-conformance`) so adopters need no Node toolchain. Configured with `hgk.config.yaml`. Outputs JUnit XML, JSON and HTML.
+- **Conformance suite:** TypeScript with Playwright, shipped as a Docker image (`ghcr.io/wilsonwordsofwisdom/hgk-conformance`) so adopters need no Node toolchain. Configured with `hgk.config.yaml`. Outputs JUnit XML, JSON and HTML.
 - **Reference SDK (v0.2):** TypeScript on Node. `@hgk/core` depends only on the platform's crypto and a schema validator; no framework or database code.
 - **Hosting:** none. The kit runs in the adopter's environment and CI. No cloud resources are provisioned.
 - **CI:** GitHub Actions with third-party actions pinned to commit SHAs; secret scan, dependency review, static analysis.

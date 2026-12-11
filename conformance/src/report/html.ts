@@ -219,10 +219,19 @@ function notStarted(error: string) {
 
 function footer(r: Report) {
   const level = r.required_level ? ` --require-level ${r.required_level}` : "";
+  const command = r.image
+    ? `docker run --rm --network host \\
+  -v "$PWD/${esc(r.config.file)}:/config/hgk.config.yaml:ro" \\
+  --env-file hgk.env \\
+  ${esc(r.image)} run${level}`
+    : `node src/cli.ts run --config ${esc(r.config.file)}${level}`;
+  const where = r.image
+    ? "<code>hgk.env</code> holds the environment variables the config names"
+    : "run it from the suite's <code>conformance</code> folder, with the environment variables the config names";
   return `<footer class="card" aria-labelledby="repro-h">
     <h2 id="repro-h">Reproduce this run</h2>
-    <pre>node src/cli.ts run --config ${esc(r.config.file)}${level}</pre>
-    <p class="muted">Run from the suite's <code>conformance</code> folder with the same config file (check its sha256) and the environment variables it names. This report is a single file and makes no external requests.</p>
+    <pre>${command}</pre>
+    <p class="muted">Use the same config file (check its sha256); ${where}. This report is a single file and makes no external requests.</p>
   </footer>`;
 }
 
