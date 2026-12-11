@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. the reports (HTML, JSON and JUnit XML). **Coming:** request and response evidence in the reports, and the Docker image.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted. **Coming:** the Docker image.
 
 ## Adopting the suite
 
@@ -130,7 +130,13 @@ A level is met only when every requirement it needs has passed; untested require
 | `hgk-results.json` | Tools: the same run as data (format `hgk-conformance-report/0.1`) |
 | `junit.xml` | CI systems that show test results; `n/a` tests are reported as skipped |
 
-The reports name the config file and its SHA-256, not its path or contents. A test's reason can quote the target's replies; request and response evidence, with secrets redacted, comes in a later step (K3-e2). Report files are listed in `.gitignore`: don't commit them to a public repository.
+The reports name the config file and its SHA-256, not its path or contents. Each test's **evidence** is the HTTP requests the suite made and the responses it got (the first 8 and last 2, with a count of the rest; bodies cut at 2,000 characters). The browser's own requests on your approval page aren't recorded. **Redacted** (`[redacted]`), in evidence and in each test's reason:
+
+- the `Authorization`, `Cookie`, `Set-Cookie`, `HGK-Test-Key` and `HITL-Ticket` headers;
+- body fields holding passwords, codes, tokens, secrets, CSRF tokens and WebAuthn responses or signatures, including your `sign_in.password_field`;
+- the values of the account passwords, the test key and the tokens the config names, wherever they appear, and anything shaped like a JWT.
+
+Ticket IDs in response bodies are kept: they're needed to read the evidence, and each is single-use, bound to its session and expired or reset by the end of the run. Review a report before sharing it outside your organisation: your service's replies may hold other data. Report files are listed in `.gitignore`: don't commit them to a public repository.
 
 **Warnings** show allowed but not recommended choices, for example a policy allowing more than 5 failed approval attempts per ticket (CORE-19). They don't change the level.
 

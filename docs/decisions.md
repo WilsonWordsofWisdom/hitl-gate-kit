@@ -419,3 +419,18 @@ The first two are developer reports, not vendor documentation, so the behaviour 
 - **The config file's name and SHA-256** are recorded, not its path (which can name a person's home folder) or its contents.
 - **The HTML page** is rendered when the report is written, and its script only filters and prints. Every value from the run is escaped (a test's reason can quote the target's replies), and a Content-Security-Policy blocks any external request.
 - **CORE-19 warning:** when the exported policy's `gate.max_failed_attempts` is above 5, the terminal output and every report show a warning (HGK-Core CORE-19, HGK-Policy). It doesn't change the level.
+
+## 2026-12-11: Report evidence and redaction (K3-e2)
+
+**What:** each test records the HTTP exchanges the suite makes (`Client`, raw requests and test-mode hooks), and the reports show them in the Evidence panel. Recording uses Node's `AsyncLocalStorage`, so each test's exchanges stay apart without passing a recorder through the catalogue.
+
+**Choices (for review):**
+
+- **Redaction is by header, by body field and by value.** Headers: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `HGK-Test-Key`, `HITL-Ticket`, `X-HITL-Ticket`. JSON and form fields: passwords (and the configured `sign_in.password_field`), `code` and enrolment codes, any `*token`, `*secret`, `csrf*`, and WebAuthn `response`, `assertion`, `registration`, `signature`, `authenticatorData`, `clientDataJSON`, `attestationObject`. Values: the account passwords, the test key and the configured tokens, anywhere (URLs, bodies, headers, reasons), and anything shaped like a JWT. Test reasons are redacted the same way.
+- **Ticket IDs in bodies are kept.** design.md says to redact `HITL-Ticket` values "after use": the header is always redacted, but ticket IDs in gated responses stay, because the evidence can't be read without them. Each is single-use, bound to its session and expired or reset by the end of a test run.
+- **The browser's requests aren't recorded.** Approval-page steps run inside the browser (the approver driver); their evidence is the test's reason and the HTTP around them. Recording browser traffic could be added later.
+- **Size limits:** the first 8 and last 2 exchanges per test, with a count of the rest; bodies cut at 2,000 characters. A full run's HTML report is about 330 KB.
+- **Hidden direction characters** (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are shown as code points in the HTML report, so the target's text can't reorder what an assessor reads.
+- **Leak check:** the integration test fails if any test lacks evidence, or if any account password, the test key or a configured token appears anywhere in a full run's results.
+
+**Limit:** redaction is by known names and values. A service that returns some other secret in a reply (a personal detail, an internal ID) will have it in the report, so the README asks adopters to review a report before sharing it outside their organisation.

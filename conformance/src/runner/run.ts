@@ -9,6 +9,7 @@ import type { AccountCredentials, Driver } from "../drivers/driver.ts";
 import { ManualDriver } from "../drivers/manual.ts";
 import { WebAuthnVirtualDriver } from "../drivers/webauthn-virtual.ts";
 import { REQUIREMENTS, requiredFor, type Level } from "../requirements.ts";
+import { Redactor, recording, type Evidence } from "./evidence.ts";
 import { TestFailure, TestNotApplicable, TestSkipped, makeContext } from "./context.ts";
 import { Client } from "./http.ts";
 
@@ -21,6 +22,8 @@ export interface TestResult {
   status: Status;
   reason?: string;
   ms: number;
+  /** The test's HTTP exchanges, redacted (HTTP from the browser isn't included). */
+  evidence?: Evidence;
 }
 
 export type RequirementStatus = Status | "not_tested";
@@ -67,6 +70,16 @@ export async function runSuite(
   });
   const accounts = { primary: account("primary"), secondary: account("secondary") };
   const testKey = env[config.hooks.test_key_env] ?? "";
+  // Secrets the run knows, removed from evidence and reasons wherever they appear.
+  const redactor = new Redactor(
+    [
+      accounts.primary.password,
+      accounts.secondary.password,
+      testKey,
+      ...Object.values(config.tokens ?? {}).map((name) => env[name] ?? ""),
+    ],
+    [config.sign_in.password_field],
+  );
 
   // The requesters: one signed-in session per test account.
   const as = {
@@ -147,9 +160,9 @@ export async function runSuite(
       const start = Date.now();
       let status: Status = "pass";
       let reason: string | undefined;
-      try {
-        await t.run(ctx);
-      } catch (err) {
+      const { error, evidence } = await recording(redactor, () => t.run(ctx));
+      if (error !== undefined) {
+        const err = error;
         status =
           err instanceof TestSkipped ? "skip" : err instanceof TestNotApplicable ? "n/a" : "fail";
         reason =
@@ -158,6 +171,7 @@ export async function runSuite(
           err instanceof TestNotApplicable
             ? err.message
             : `Error: ${(err as Error).message}`;
+        reason = redactor.text(reason);
       }
       // Clean up so the next test starts afresh: failures off, no leftover tickets.
       if (config.hooks.inject) await ctx.hook(config.hooks.inject, { method: "DELETE" });
@@ -173,6 +187,7 @@ export async function runSuite(
         status,
         ms: Date.now() - start,
         ...(reason ? { reason } : {}),
+        evidence,
       };
       tests.push(result);
       o.onResult?.(result);

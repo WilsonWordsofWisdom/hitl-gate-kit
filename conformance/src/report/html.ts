@@ -3,14 +3,22 @@
 // here so it reads without scripts; the inline script only filters and prints.
 // Every value from the run, including the target's replies quoted in reasons, is escaped.
 import type { Level } from "../requirements.ts";
+import { KEEP_FIRST, type Evidence, type Exchange } from "../runner/evidence.ts";
 import type { RequirementStatus, RunResult, Status } from "../runner/run.ts";
 import type { Report } from "./report.ts";
 
+// Hidden direction controls (as in APR-10's test data) are shown as [U+202E], so the
+// target's text can't reorder what an assessor reads.
 const esc = (s: unknown) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
-  );
+  String(s)
+    .replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
+    )
+    .replace(
+      /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+      (c) => `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`,
+    );
 
 const LABEL: Record<RequirementStatus, string> = {
   pass: "✓ Pass",
@@ -139,6 +147,7 @@ function requirements(r: Report, x: RunResult) {
               <h3>Test</h3><pre>${esc(t.title)}</pre>
               <h3>Result</h3><pre>${esc(t.reason ?? "As expected")}</pre>
               <h3>Timing</h3><pre>${t.ms} ms</pre>
+              ${exchanges(t.evidence)}
             </div></details></li>`,
           )
           .join("")}</ul>`
@@ -171,6 +180,31 @@ function requirements(r: Report, x: RunResult) {
       <p class="empty" id="empty" hidden>No requirements match these filters.</p>
       <p class="muted">Requirement IDs are defined in the HGK specification; <code>spec/index.md</code> lists each one with its tests.</p>
     </section>`;
+}
+
+/** An exchange as HTTP-like text: request line, headers, body, then the response. */
+function exchangeText(e: Exchange) {
+  const lines = (h: Record<string, string>) =>
+    Object.entries(h)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join("\n");
+  const part = (head: string, h: Record<string, string>, body?: string) =>
+    [head, lines(h), body ? `\n${body}` : ""].filter(Boolean).join("\n");
+  return `${part(`${e.method} ${e.url}`, e.request.headers, e.request.body)}\n\n${part(
+    `→ ${e.status} (${e.ms} ms)`,
+    e.response.headers,
+    e.response.body,
+  )}`;
+}
+
+function exchanges(ev: Evidence | undefined) {
+  if (!ev || ev.exchanges.length === 0)
+    return `<h3>Requests</h3><pre>None from the suite (steps in the browser aren't recorded)</pre>`;
+  const total = ev.exchanges.length + ev.omitted;
+  const items = ev.exchanges.map((e) => `<pre>${esc(exchangeText(e))}</pre>`);
+  if (ev.omitted)
+    items.splice(KEEP_FIRST, 0, `<p class="muted">… ${ev.omitted} more requests not kept …</p>`);
+  return `<h3>Requests (${total}; secrets [redacted])</h3>${items.join("")}`;
 }
 
 function notStarted(error: string) {
@@ -253,6 +287,7 @@ const STYLE = `
   .tests div { overflow-wrap: anywhere; }
   details summary { cursor: pointer; color: var(--primary); font-size: 0.875rem; }
   .evidence { margin-top: var(--s2); background: var(--surface-2); border-radius: 8px; padding: var(--s3); display: grid; gap: var(--s2); }
+  .evidence pre + pre { border-top: 1px solid var(--outline); padding-top: var(--s2); }
   .evidence pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .evidence h3 { font-size: 0.75rem; margin: 0; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.06em; }
   .empty { color: var(--on-var); padding: var(--s4) 0; }
