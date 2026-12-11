@@ -68,3 +68,18 @@ describe("check-config", () => {
     expect(await main(["check-config", "--config", "x", "--unknown"])).toBe(2);
   });
 });
+
+describe("run", () => {
+  it("writes reports even when the run can't start, and exits 3", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "hgk-out-"));
+    // Port 1 refuses connections.
+    const file = writeConfig(sample.replace("http://localhost:8080", "http://localhost:1"));
+    expect(await main(["run", "--config", file, "--report-dir", dir])).toBe(3);
+    expect(errors.join()).toMatch(/Run could not start: Target unreachable/);
+    expect(readFileSync(join(dir, "hgk-report.html"), "utf8")).toContain("Run could not start");
+    expect(readFileSync(join(dir, "junit.xml"), "utf8")).toContain('errors="1"');
+    expect(JSON.parse(readFileSync(join(dir, "hgk-results.json"), "utf8"))).toMatchObject({
+      result: { started: false },
+    });
+  });
+});

@@ -33,6 +33,8 @@ export interface RunResult {
   level: 0 | Level;
   /** Per level, the requirements that stop it: failed, skipped or not tested. */
   blockers: Record<Level, string[]>;
+  /** Choices the specification allows but doesn't recommend, shown in the report. */
+  warnings: string[];
 }
 
 export interface NotStarted {
@@ -105,6 +107,7 @@ export async function runSuite(
         error: `Test-mode hooks not reachable (${config.hooks.policy_export} gave ${policy.status}); check test mode and the test key`,
       };
     }
+    const warnings = policyWarnings(policy.json);
     // Each account's first passkey, enrolled with a code as a person would (APR-5).
     // Resetting first lets the suite run again against the same environment.
     for (const name of ["primary", "secondary"] as const) {
@@ -174,7 +177,7 @@ export async function runSuite(
       tests.push(result);
       o.onResult?.(result);
     }
-    return summarise(tests);
+    return summarise(tests, warnings);
   } finally {
     await driver.close();
   }
@@ -184,7 +187,7 @@ export async function runSuite(
  * A requirement fails if any of its tests fails, passes if any passes, is not applicable
  * if all its tests say so (a feature the service doesn't offer), else is skipped or untested.
  */
-export function summarise(tests: TestResult[]): RunResult {
+export function summarise(tests: TestResult[], warnings: string[] = []): RunResult {
   const requirements: Record<string, RequirementStatus> = {};
   for (const id of Object.keys(REQUIREMENTS)) {
     const mine = tests.filter((t) => t.requirements.includes(id));
@@ -207,7 +210,19 @@ export function summarise(tests: TestResult[]): RunResult {
     // Level 3 also needs the MCP profile tests (v0.3), which don't exist yet.
     if (blockers[l].length === 0 && l < 3 && level === l - 1) level = l;
   }
-  return { started: true, tests, requirements, level, blockers };
+  return { started: true, tests, requirements, level, blockers, warnings };
+}
+
+/** Policy values the specification allows but doesn't recommend. */
+export function policyWarnings(policy: Record<string, unknown> | null): string[] {
+  const attempts = (policy?.gate as { max_failed_attempts?: unknown } | undefined)
+    ?.max_failed_attempts;
+  // CORE-19: a deployment may choose its limit; above 5 is NOT RECOMMENDED.
+  return typeof attempts === "number" && attempts > 5
+    ? [
+        `CORE-19: the policy allows ${attempts} failed approval attempts per ticket; more than 5 is not recommended (gate.max_failed_attempts)`,
+      ]
+    : [];
 }
 
 /** The terminal verdict line (design.md section 1). */
