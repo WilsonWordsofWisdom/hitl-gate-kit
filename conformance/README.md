@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. **Coming:** the reports and the Docker image.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. the reports (HTML, JSON and JUnit XML). **Coming:** request and response evidence in the reports, and the Docker image.
 
 ## Adopting the suite
 
@@ -121,6 +121,18 @@ HGK Level 1: FAIL (23 not passed yet) · Level 2: FAIL (37 not passed yet) · 3 
 ```
 
 A level is met only when every requirement it needs has passed; untested requirements count against it, so no level can be met until the catalogue is complete (K3-d).
+
+**Reports.** Add `--report-dir reports` to write three files there, also when the run couldn't start:
+
+| File | For |
+|---|---|
+| `hgk-report.html` | People: the verdict, each level and what blocks it, warnings, and every requirement with its tests. One file with no external requests, so it can be attached to an assessment |
+| `hgk-results.json` | Tools: the same run as data (format `hgk-conformance-report/0.1`) |
+| `junit.xml` | CI systems that show test results; `n/a` tests are reported as skipped |
+
+The reports name the config file and its SHA-256, not its path or contents. A test's reason can quote the target's replies; request and response evidence, with secrets redacted, comes in a later step (K3-e2). Report files are listed in `.gitignore`: don't commit them to a public repository.
+
+**Warnings** show allowed but not recommended choices, for example a policy allowing more than 5 failed approval attempts per ticket (CORE-19). They don't change the level.
 
 Exit codes: 0 the required level is met (without `--require-level`: no test failed); 1 not met, or a test failed; 2 usage error; 3 the run could not start (target unreachable, sign-in, hooks or enrolment failed), with the reason printed.
 

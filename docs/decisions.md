@@ -402,3 +402,20 @@ POL-1, APR-9, APR-10 and APR-11 join Level 1.
 - Checked locally: Chrome's virtual authenticator returns `packed` attestation with the same public key on every run.
 
 The first two are developer reports, not vendor documentation, so the behaviour may change. The specification relies on them only for the stated cost.
+
+## 2026-12-11: Conformance reports (K3-e1)
+
+**Decision (owner, 2026-12-11):** the reports are built in two pull requests. K3-e1 writes the HTML, JSON and JUnit XML reports with each test's result, reason and timing. K3-e2 records each request and response, redacts secrets (design.md section 1), and shows them in the report's Evidence panel.
+
+**Why:** the reports are usable sooner, and the redaction code, which is security-sensitive, gets its own review.
+
+**Choices made in K3-e1 (for review):**
+
+- **`--report-dir <dir>`** writes all three files with fixed names (`hgk-report.html`, `hgk-results.json`, `junit.xml`), which `.gitignore` already covers. Without the option, no files are written.
+- **A run that couldn't start still gets reports**, saying so plainly (design.md section 1). A config that is invalid or refused gets none: there is no target to report on.
+- **One row per requirement** with all its tests, not one test per row as in the mockup: most requirements have several tests. Statuses also include `n/a` and not tested.
+- **No MUST/SHOULD column:** the suite holds each requirement's level, not its keyword. The specification is the source.
+- **"Reproduce this run"** shows the `node src/cli.ts` command until the Docker image exists (K3-f).
+- **The config file's name and SHA-256** are recorded, not its path (which can name a person's home folder) or its contents.
+- **The HTML page** is rendered when the report is written, and its script only filters and prints. Every value from the run is escaped (a test's reason can quote the target's replies), and a Content-Security-Policy blocks any external request.
+- **CORE-19 warning:** when the exported policy's `gate.max_failed_attempts` is above 5, the terminal output and every report show a warning (HGK-Core CORE-19, HGK-Policy). It doesn't change the level.
