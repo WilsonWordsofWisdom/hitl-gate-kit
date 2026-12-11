@@ -102,6 +102,35 @@ describe("the HTML report", () => {
     }
   });
 
+  it("shows each test's requests, and how many were left out", () => {
+    const exchange = {
+      method: "POST",
+      url: "/api/invoices/INV-1/pay",
+      request: { headers: { cookie: "[redacted]" }, body: `{"amount":"${INJECTED}"}` },
+      status: 403,
+      response: { headers: { "content-type": "application/json" }, body: "{}" },
+      ms: 3,
+    };
+    const tests = allPass.map((x, i) =>
+      i === 0
+        ? { ...x, evidence: { exchanges: Array(10).fill(exchange), omitted: 31 } }
+        : { ...x, evidence: { exchanges: [], omitted: 0 } },
+    );
+    const page = html(report(summarise(tests)));
+    expect(page).toContain("Requests (41; secrets [redacted])");
+    expect(page).toMatch(/POST \/api\/invoices\/INV-1\/pay\ncookie: \[redacted\]/);
+    expect(page).toContain("→ 403 (3 ms)");
+    expect(page).toContain("… 31 more requests not kept …");
+    expect(page).toContain("None from the suite (steps in the browser aren't recorded)");
+    expect(page).not.toContain("<img");
+  });
+
+  it("shows hidden direction controls instead of applying them", () => {
+    const page = html(report(summarise(withOne("APR-10", "fail", "payee Acme \u202edtl"))));
+    expect(page).toContain("payee Acme [U+202E]dtl");
+    expect(page).not.toContain("\u202e");
+  });
+
   it("shows policy warnings", () => {
     const r = report(summarise(allPass, policyWarnings({ gate: { max_failed_attempts: 8 } })));
     expect(html(r)).toMatch(/⚠ Warnings[\s\S]*allows 8 failed approval attempts/);

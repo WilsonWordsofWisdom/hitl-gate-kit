@@ -1,5 +1,7 @@
 // An HTTP client for one requester: the target's origin and a cookie jar, so each
-// test account keeps its own signed-in session. Black-box: only HTTP.
+// test account keeps its own signed-in session. Black-box: only HTTP. Each exchange
+// is recorded, redacted, as evidence for the test that made it.
+import { record } from "./evidence.ts";
 
 export interface Reply {
   status: number;
@@ -34,19 +36,33 @@ export class Client {
           ? init.body
           : JSON.stringify(init.body);
     const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
-    const res = await fetch(new URL(path, this.base), {
-      method: init.method ?? (body === undefined ? "GET" : "POST"),
-      headers: {
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
-        ...(cookie ? { cookie } : {}),
-        ...this.defaults,
-        ...init.headers,
-      },
+    const url = new URL(path, this.base);
+    const method = init.method ?? (body === undefined ? "GET" : "POST");
+    const headers = {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(cookie ? { cookie } : {}),
+      ...this.defaults,
+      ...init.headers,
+    };
+    const start = Date.now();
+    const res = await fetch(url, {
+      method,
+      headers,
       ...(body !== undefined ? { body } : {}),
       redirect: "manual",
     });
     this.keepCookies(res.headers);
     const text = await res.text();
+    record({
+      method,
+      url,
+      requestHeaders: headers,
+      ...(body !== undefined ? { requestBody: body } : {}),
+      status: res.status,
+      responseHeaders: res.headers,
+      responseBody: text,
+      start,
+    });
     let json: Record<string, unknown> | null = null;
     try {
       const parsed: unknown = JSON.parse(text);
@@ -61,14 +77,23 @@ export class Client {
   /** Signs in by posting the sign-in form; true if a session cookie came back. */
   async signIn(path: string, fields: Record<string, string>): Promise<boolean> {
     const before = this.cookies.size;
-    const res = await fetch(new URL(path, this.base), {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(fields),
-      redirect: "manual",
-    });
+    const url = new URL(path, this.base);
+    const headers = { "content-type": "application/x-www-form-urlencoded" };
+    const body = new URLSearchParams(fields).toString();
+    const start = Date.now();
+    const res = await fetch(url, { method: "POST", headers, body, redirect: "manual" });
     this.keepCookies(res.headers);
-    await res.arrayBuffer();
+    const text = await res.text();
+    record({
+      method: "POST",
+      url,
+      requestHeaders: headers,
+      requestBody: body,
+      status: res.status,
+      responseHeaders: res.headers,
+      responseBody: text,
+      start,
+    });
     return res.status < 400 && this.cookies.size > before;
   }
 

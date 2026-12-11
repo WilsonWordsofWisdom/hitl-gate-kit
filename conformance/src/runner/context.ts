@@ -4,6 +4,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { GatedAction, HgkConfig, RequestSpec } from "../config/load.ts";
 import type { AccountCredentials, Driver } from "../drivers/driver.ts";
+import { record } from "./evidence.ts";
 import { Client, type Reply, type Send } from "./http.ts";
 
 export class TestFailure extends Error {}
@@ -162,28 +163,36 @@ export function makeContext(
       const url = new URL(p, config.target.base_url);
       const send = url.protocol === "https:" ? httpsRequest : httpRequest;
       const cookie = [...as.primary.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+      const sent = { cookie, "content-type": "application/json", ...headers };
+      const start = Date.now();
       return new Promise((resolve, reject) => {
-        const req = send(
-          url,
-          { method, headers: { cookie, "content-type": "application/json", ...headers } },
-          (res) => {
-            const chunks: Buffer[] = [];
-            res.on("data", (c: Buffer) => chunks.push(c));
-            res.on("end", () => {
-              const text = Buffer.concat(chunks).toString("utf8");
-              let json: Record<string, unknown> | null = null;
-              try {
-                json = JSON.parse(text) as Record<string, unknown>;
-              } catch {
-                // not JSON: json stays null
-              }
-              const h = new Headers();
-              for (const [k, v] of Object.entries(res.headers))
-                if (typeof v === "string") h.set(k, v);
-              resolve({ status: res.statusCode ?? 0, headers: h, text, json });
+        const req = send(url, { method, headers: sent }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (c: Buffer) => chunks.push(c));
+          res.on("end", () => {
+            const text = Buffer.concat(chunks).toString("utf8");
+            let json: Record<string, unknown> | null = null;
+            try {
+              json = JSON.parse(text) as Record<string, unknown>;
+            } catch {
+              // not JSON: json stays null
+            }
+            const h = new Headers();
+            for (const [k, v] of Object.entries(res.headers))
+              if (typeof v === "string") h.set(k, v);
+            record({
+              method,
+              url,
+              requestHeaders: sent,
+              ...(body !== undefined ? { requestBody: body } : {}),
+              status: res.statusCode ?? 0,
+              responseHeaders: h,
+              responseBody: text,
+              start,
             });
-          },
-        );
+            resolve({ status: res.statusCode ?? 0, headers: h, text, json });
+          });
+        });
         req.on("error", reject);
         req.end(body);
       });

@@ -231,6 +231,12 @@ describe.skipIf(!haveBrowser)("the suite against broken-service", () => {
     ).toEqual([]);
     expect(r.tests.map((t) => t.id)).toEqual(CATALOGUE.map((t) => t.id));
     expect(r.level).toBe(2);
+    // Every test has evidence, and none of the run's secrets is in it (K3-e2).
+    expect(r.tests.filter((t) => !t.evidence).map((t) => t.id)).toEqual([]);
+    const all = JSON.stringify(r);
+    for (const [name, value] of Object.entries(ENV)) {
+      if (!name.endsWith("USERNAME")) expect(all, name).not.toContain(value);
+    }
     expect(verdictLine(r)).toMatch(/ · \d+ pass, 0 fail, 0 skip, 2 n\/a$/);
   });
 
