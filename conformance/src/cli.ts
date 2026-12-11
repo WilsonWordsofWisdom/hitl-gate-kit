@@ -15,6 +15,8 @@ check-config checks the config file and the environment variables it names.
 run runs the conformance tests against the target's test environment.
   --report-dir writes hgk-report.html, hgk-results.json and junit.xml to <dir>,
   also when the run could not start.
+  --config defaults to the HGK_CONFIG environment variable (in the Docker image,
+  /config/hgk.config.yaml).
 
 Exit codes:
   0  config valid; or the required level is met (without --require-level: no test failed)
@@ -48,10 +50,11 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const command = positionals[0];
+  const configFile = values.config ?? process.env.HGK_CONFIG;
   const required = values["require-level"];
   if (
     (command !== "check-config" && command !== "run") ||
-    !values.config ||
+    !configFile ||
     (required !== undefined && required !== "1" && required !== "2")
   ) {
     console.error(USAGE);
@@ -59,7 +62,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   try {
-    const config = loadConfig(values.config);
+    const config = loadConfig(configFile);
     checkProductionGuard(config, values["allow-production"]);
     const missing = missingEnv(config);
     if (missing.length > 0) {
@@ -87,7 +90,7 @@ export async function main(argv: string[]): Promise<number> {
       const level = required ? (Number(required) as 1 | 2) : null;
       const files = writeReports(
         reportDir,
-        buildReport(config, values.config, startedAt, result, level),
+        buildReport(config, configFile, startedAt, result, level),
       );
       console.log(`Reports: ${files.join(", ")}`);
     }

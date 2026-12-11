@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../src/config/load.ts";
 import { REPORT_FILES, buildReport, writeReports, type Report } from "../src/report/report.ts";
 import { html } from "../src/report/html.ts";
@@ -129,6 +129,22 @@ describe("the HTML report", () => {
     const page = html(report(summarise(withOne("APR-10", "fail", "payee Acme \u202edtl"))));
     expect(page).toContain("payee Acme [U+202E]dtl");
     expect(page).not.toContain("\u202e");
+  });
+
+  it("gives the command to reproduce the run, with Docker when it ran from the image", () => {
+    expect(html(RUNS.fail)).toContain(
+      "node src/cli.ts run --config hgk.config.yaml --require-level 1",
+    );
+    vi.stubEnv("HGK_IMAGE", "ghcr.io/example/hgk-conformance");
+    try {
+      const r = report(summarise(allPass));
+      expect(r.image).toMatch(/^ghcr\.io\/example\/hgk-conformance:\d/);
+      expect(html(r)).toMatch(
+        /docker run --rm --network host \\\n {2}-v "\$PWD\/hgk.config.yaml:\/config\/hgk.config.yaml:ro"[\s\S]*hgk-conformance:[^ ]+ run --require-level 1/,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("shows policy warnings", () => {

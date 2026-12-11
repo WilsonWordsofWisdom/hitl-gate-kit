@@ -57,6 +57,11 @@ describe("check-config", () => {
     expect(errors.join()).toMatch(/accounts\.secondary\.password_env/);
   });
 
+  it("takes the config from HGK_CONFIG when --config is left out (the Docker image)", async () => {
+    vi.stubEnv("HGK_CONFIG", writeConfig(sample));
+    expect(await main(["check-config"])).toBe(0);
+  });
+
   it("exits 1 for a missing file", async () => {
     expect(await main(["check-config", "--config", "/nonexistent/hgk.config.yaml"])).toBe(1);
     expect(errors.join()).toMatch(/can't be read/);

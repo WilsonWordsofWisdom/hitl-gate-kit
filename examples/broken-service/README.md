@@ -68,7 +68,7 @@ Invoices `INV-1001`, `INV-1002` and `INV-1003` belong to the primary account, `I
 
 ## Fault switches
 
-One per fault in the [requirement index](../../spec/index.md). Each has a test showing it breaks its requirement (`test/faults.test.ts`); the conformance suite will check that its matching test catches it (K3-d, K3-f).
+One per fault in the [requirement index](../../spec/index.md). Each has a test showing it breaks its requirement (`test/faults.test.ts`); the conformance suite's integration tests check that its matching test catches it, on every pull request. [`hgk.config.yaml`](hgk.config.yaml) is the suite's config for this service; `scripts/image-self-test.sh` (from the repository root) runs the suite's Docker image against it.
 
 | Switch | Requirement | Fault |
 |---|---|---|

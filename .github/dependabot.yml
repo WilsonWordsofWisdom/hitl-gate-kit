@@ -8,6 +8,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+  - package-ecosystem: docker # the suite image's base, pinned by digest
+    directory: /conformance
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
   - package-ecosystem: pip
     directory: /.github/requirements
     schedule:

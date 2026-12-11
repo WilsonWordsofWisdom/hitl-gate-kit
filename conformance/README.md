@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement. the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted. **Coming:** the Docker image.
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement; the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted; and the Docker image (built and tested in CI; published with the v0.1 release).
 
 ## Adopting the suite
 
@@ -142,9 +142,29 @@ Ticket IDs in response bodies are kept: they're needed to read the evidence, and
 
 Exit codes: 0 the required level is met (without `--require-level`: no test failed); 1 not met, or a test failed; 2 usage error; 3 the run could not start (target unreachable, sign-in, hooks or enrolment failed), with the reason printed.
 
+### 8. Or run it with Docker
+
+The image holds the suite, Node and the browser, so you need only Docker, your config file and the environment variables it names. Build it from the repository root (it is published with the v0.1 release as `ghcr.io/wilsonwordsofwisdom/hgk-conformance`):
+
+```sh
+docker build -f conformance/Dockerfile -t hgk-conformance .
+docker run --rm --network host \
+  -v "$PWD/hgk.config.yaml:/config/hgk.config.yaml:ro" \
+  -v "$PWD/reports:/reports" \
+  --env-file hgk.env \
+  hgk-conformance run --require-level 1 --report-dir /reports
+```
+
+- **Config:** mounted at `/config/hgk.config.yaml`, which the image uses when `--config` is left out.
+- **Environment:** `hgk.env` holds the variables your config names, one `NAME=value` per line. Keep it out of version control.
+- **Network:** a target on `http://localhost` (passkeys need `https` or `localhost`) is reached through `--network host`. That works on Linux; on Docker Desktop, turn on host networking in its settings first. A target on `https` needs no special network option.
+- **Reports:** the image runs as an unprivileged user, so the reports folder must be writable by it (for example `chmod 0777 reports` on Linux).
+
+`scripts/image-self-test.sh` runs the image against `broken-service` this way, and CI runs it on every pull request.
+
 **Skipped tests count against a level.** A test skips, with its reason, when its input isn't configured (for example no `tokens`), so configure everything you can. A test is **not applicable** (`n/a`) when its requirement covers a feature your service doesn't offer (observe mode, delegated tokens, device mode, an append-only audit store); a requirement whose tests are all `n/a` doesn't count against a level. **Test-mode limits:** a run creates many tickets. Set test-mode rate limits of at least 30 a minute and declare them in `gate.rate_limits`; the reset hook, called between tests, must also clear the per-network-address counters, since the suite's requests all come from one address.
 
-**Browser:** the `webauthn-virtual` driver uses Playwright's Chromium. Install it once with `npx playwright install --only-shell chromium`, or set `HGK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome. The Docker image (K3) will include it.
+**Browser:** the `webauthn-virtual` driver uses Playwright's Chromium. Install it once with `npx playwright install --only-shell chromium`, or set `HGK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome. The Docker image includes it.
 
 ## Develop
 
