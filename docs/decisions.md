@@ -507,3 +507,28 @@ Level 1 shows 4 requirements "not passed yet" and Level 2 shows 9, because of sk
 - Skipped as SHOULDs the prototype doesn't do: confirmation code and decline cool-down (APR-7).
 
 **Next:** the prototype's config fix (D4, D6) and 3.1. D2 needs an owner decision first.
+
+## 2026-12-14: Group 3.1 verified, and two more suite fixes (K4 step 3.1)
+
+Prototype pull request: gate, tickets and responses (branch `feature/k4-3-1-gate-tickets-responses`). The suite's run against it: **37 pass, 12 fail** (was 31 and 18); the six failures in this group now pass, and the 12 left belong to groups 3.2 to 3.6.
+
+| Failure closed | Fix in the prototype |
+|---|---|
+| `tickets.hash-covers-method-route-query` (CORE-5) | The approval hash covers the method and the query (names sorted, values as arrays, the volatile fields left out), as well as the action, resource, body and stored state. |
+| `tickets.duplicate-keys-refused`, `tickets.non-canonical-refused` (CORE-5) | A strict JSON reader refuses duplicate member names and numbers outside the double range (`1e999`) before the body is used. The earlier RFC 8785 refusal only saw values after `JSON.parse`, which had already dropped duplicates and turned `1e999` into `Infinity`. |
+| `responses.gated-shape` (CORE-12) | `resume.retry_with_header` is `HITL-Ticket`. The gate accepts `HITL-Ticket`, `X-HITL-Ticket` and the `hitl_ticket` form field, and refuses a request naming two different tickets without redeeming either (HGK-Core 5.3). |
+| `responses.outcomes-shape` (CORE-12) | An unknown ticket gives 404; the other `ticket_invalid` reasons stay 409. The `rate_limited` body also gains `retry_after`. |
+| `responses.configured-origins` (CORE-13) | Not a prototype fault: see D7. |
+
+**Choices (for review):**
+
+- **A request naming two different tickets is refused with the same 400 `invalid_input` as other unusable requests,** not a new outcome: the spec has no outcome for it, and `ticket_invalid`'s reasons describe one ticket.
+- **The hash's route is still the action name.** The spec says route template and resource ID; the prototype has one action per route template and keeps the resource ID separately, so they are equivalent here.
+- **Web flows are unaffected.** The hash now includes the method, so a ticket created by an API `PUT` can't be redeemed by the web form's `POST`. The end-to-end specs for the gate, handoff, autoresume, journey, handover and approval pass.
+
+**More suite fixes, found while verifying (both in the same kit pull request as D1):**
+
+- **D7:** the suite's `raw()` helper (used where a test forges `Host` headers) sent no `Origin`, so the prototype refused it before reaching the code CORE-13 tests. It now sends the target's origin on state-changing requests.
+- **D8:** once those requests got through, the prototype saw the primary session's client change (`client_context_changed`, its handover detection) and escalated it to `handover_suspected`, so later tests on that session were treated as an agent's. Cause: `fetch` sent `User-Agent: node` and `http.request` sent none. Every request from the suite now sends `User-Agent: hgk-conformance`.
+
+**Still open:** D2 (CSRF token config) and the prototype's own passkey wire format (D3).

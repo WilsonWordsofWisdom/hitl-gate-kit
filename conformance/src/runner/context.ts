@@ -5,7 +5,7 @@ import { request as httpsRequest } from "node:https";
 import type { GatedAction, HgkConfig, RequestSpec } from "../config/load.ts";
 import type { AccountCredentials, Driver } from "../drivers/driver.ts";
 import { record } from "./evidence.ts";
-import { Client, type Reply, type Send } from "./http.ts";
+import { Client, USER_AGENT, type Reply, type Send } from "./http.ts";
 
 export class TestFailure extends Error {}
 export class TestSkipped extends Error {}
@@ -163,7 +163,16 @@ export function makeContext(
       const url = new URL(p, config.target.base_url);
       const send = url.protocol === "https:" ? httpsRequest : httpRequest;
       const cookie = [...as.primary.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
-      const sent = { cookie, "content-type": "application/json", ...headers };
+      // Like a browser, send the page's own origin on a state-changing request (the Host header
+      // a test forges is the test's point; the Origin stays the target's).
+      const origin = method !== "GET" && method !== "HEAD" ? { origin: url.origin } : {};
+      const sent = {
+        cookie,
+        "user-agent": USER_AGENT,
+        "content-type": "application/json",
+        ...origin,
+        ...headers,
+      };
       const start = Date.now();
       return new Promise((resolve, reject) => {
         const req = send(url, { method, headers: sent }, (res) => {

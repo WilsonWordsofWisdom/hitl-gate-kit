@@ -17,6 +17,10 @@ export interface Send {
   headers?: Record<string, string>;
 }
 
+/** The same on every request, so a session never looks handed over to another client (the
+ *  requests the suite sends with `http.request` would otherwise carry none). */
+export const USER_AGENT = "hgk-conformance";
+
 export class Client {
   readonly base: string;
   readonly cookies = new Map<string, string>();
@@ -39,6 +43,7 @@ export class Client {
     const url = new URL(path, this.base);
     const method = init.method ?? (body === undefined ? "GET" : "POST");
     const headers = {
+      "user-agent": USER_AGENT,
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
       // A browser always sends its page's origin on a state-changing request, and services
       // that sign sessions with cookies commonly refuse one without it.
@@ -82,6 +87,7 @@ export class Client {
     const before = this.cookies.size;
     const url = new URL(path, this.base);
     const headers = {
+      "user-agent": USER_AGENT,
       "content-type": "application/x-www-form-urlencoded",
       origin: new URL(this.base).origin, // as a browser's sign-in form would send
     };
