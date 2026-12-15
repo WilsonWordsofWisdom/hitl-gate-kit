@@ -449,3 +449,86 @@ The first two are developer reports, not vendor documentation, so the behaviour 
 - **Not in this step:** publishing, image signing and the SBOM, which are the human-gated release (K6).
 
 **Local note:** on a network that inspects TLS (such as a corporate gateway), the image build can't download the browser until the gateway's CA certificate is trusted in the build. The Dockerfile doesn't add a way to do that; it was tested here with a build secret in a local copy of the Dockerfile.
+
+## 2026-12-13: First run against the prototype (K4 step 2)
+
+The suite was run against the prototype's `main` at `8baf07b` (K4-1 merged), before any fix, on a production build with a local Docker Postgres, `HGK_TEST_MODE=1`, 20-second tickets and system Chrome (`HGK_BROWSER_CHANNEL=chrome`: Playwright's own Chromium download failed on this network). Result: **Level 1 and Level 2 both FAIL: 31 pass, 18 fail, 22 skipped, 5 not applicable (76 tests).** The report is not committed (run data).
+
+**A throwaway proxy sat between the suite and the app** (kept outside both repos), so the run could get past differences that would otherwise have stopped it at sign-in or enrolment. It renamed the registration and approval fields between the kit's snake_case and the prototype's camelCase, added the CSRF token the prototype requires, and copied `HITL-Ticket` to `X-HITL-Ticket`. No prototype code was changed.
+
+### Differences found before the tests could run
+
+| # | Difference | Side | Where it goes |
+|---|---|---|---|
+| D1 | The prototype refuses a state-changing request with no `Origin` or `Referer` (its control S2). The suite's client sent neither, as a browser always would. | **Suite wrong** | Fixed in this branch: the client sends `Origin` set to the target's own origin (`conformance/src/runner/http.ts`). |
+| D2 | The prototype requires an `X-CSRF-Token` on every state-changing JSON request, with the token in a `csrf-token` meta tag on any signed-in page. The kit has no way to say how a suite finds it, so every gated action and the passkey enrolment got a 403 `csrf`. | **Open: owner decision** | Options: a config setting for it (header name, and the page and meta tag it is read from), or leave it to each service's driver. Needed before the prototype can pass without the proxy. |
+| D3 | Registration uses `code` and `challengeId`; the kit's contract (`schemas/openapi.yaml`) uses `enrolment_code` and `challenge_id`. The approval endpoints differ the same way. | Prototype (the contract is the kit's) | K4 step 3.4, with the passkey work. |
+| D4 | The prototype's approval routes are `/api/hitl/{id}/...` and its buttons have no IDs. | Neither: config | `hgk.config.yaml` needs `approver.endpoints`, and `approve_button` and `decline_button` set by text. The prototype's own file is updated in its first fix PR. |
+| D5 | The prototype redeems with `X-HITL-Ticket`, not `HITL-Ticket`. It hides seven further failures (CORE-7, CORE-8, CORE-9, CORE-10, CORE-11, CORE-17, AUD-2) until it is fixed. | Prototype | Step 3.1, as planned. |
+| D6 | The suite's `ticket_lifetime_seconds: 6` is too short for approving through a real browser page here: the ticket expired first. | Config | The prototype's config uses 20 seconds. |
+
+### The work list: 18 failures, by planned fix group
+
+**3.1 Gate, tickets and responses**
+- `tickets.hash-covers-method-route-query` (CORE-5): a ticket approved for a request with a query string was redeemed without it.
+- `tickets.duplicate-keys-refused`, `tickets.non-canonical-refused` (CORE-5): a body with duplicate member names, or `1e999`, was accepted and gated, not refused. **To investigate first:** the RFC 8785 refusals were merged (prototype PR #19), so the refusal may happen on a later step than the suite expects.
+- `responses.gated-shape` (CORE-12): `resume.retry_with_header` isn't `HITL-Ticket` (D5).
+- `responses.outcomes-shape` (CORE-12): an unknown ticket gave 409, not 404.
+- `responses.configured-origins` (CORE-13): the gated response has no `continue_url`.
+
+**3.2 Policy**
+- `policy.export-valid`, `policy.reserved-actions-critical` (POL-1): no `approver_credential_add`, `approver_credential_remove` or `recovery_change` actions; `critical` is not in the kit's shape; `gate.profiles` is missing and its other fields differ.
+- `approver.policy-version-recorded` (APR-11): there is no `ticket_created` record to hold the policy version (also needs 3.6).
+
+**3.3 Approver**
+- `approver.summary-from-ticket` (APR-4): the approval page shows a value taken from its URL.
+- `approver.page-headers` (APR-10): `Referrer-Policy` isn't `no-referrer`.
+- `approver.wrong-account-hidden` (APR-10): another account gets 200 for the ticket's page.
+- `approver.pending-cap` (APR-7): six tickets were pending for one account; the cap is at most 5.
+
+**3.4 Passkeys**
+- `approver.attestation` (APR-8): a passkey with no attestation approved a critical action.
+
+**3.5 Limits**
+- `limits.ticket-creation-rate`, `limits.approval-attempt-rate` (CORE-15): 11 requests in a minute were all accepted; the prototype has no per-minute limit for either (the config declares 10).
+- `limits.failed-approval-attempts` (CORE-19): after 5 failed attempts the ticket is still pending, not rejected for `too_many_attempts`.
+
+**3.6 Audit**
+- `audit.records-complete` (AUD-1): the audit export has no `ticket_created`, `ticket_superseded`, `ticket_approved`, `redemption`, `ticket_consumed`, `decline` or `approval_attempt` records (the prototype's log only records decisions).
+
+### Not yet tested: 22 skipped, 5 not applicable
+
+Level 1 shows 4 requirements "not passed yet" and Level 2 shows 9, because of skips. Most skips are config the prototype's file leaves out, so closing them is config work for step 3, not a prototype fix:
+- `tokens` (CORE-10, APR-12, ACT-4) and `actor` headers (ACT-2, ACT-3, APR-6, AUD-6): need a way to get tokens and declare an agent. Step 3.6.
+- `state_change` (CORE-11, CORE-14, APR-10 unusual characters), `alternate_paths` (CORE-1) and `unlisted_action` (CORE-2): need the prototype's own request shapes.
+- `inject` (CORE-3, AUD-5): the prototype has no failure-injection hook. Not built.
+- `credential_add` (APR-9): arrives with step 3.4.
+- `disallowed-profile` (APR-11): needs a gated action whose profiles exclude `webauthn`, after 3.2.
+- Skipped as SHOULDs the prototype doesn't do: confirmation code and decline cool-down (APR-7).
+
+**Next:** the prototype's config fix (D4, D6) and 3.1. D2 needs an owner decision first.
+
+## 2026-12-14: Group 3.1 verified, and two more suite fixes (K4 step 3.1)
+
+Prototype pull request: gate, tickets and responses (branch `feature/k4-3-1-gate-tickets-responses`). The suite's run against it: **37 pass, 12 fail** (was 31 and 18); the six failures in this group now pass, and the 12 left belong to groups 3.2 to 3.6.
+
+| Failure closed | Fix in the prototype |
+|---|---|
+| `tickets.hash-covers-method-route-query` (CORE-5) | The approval hash covers the method and the query (names sorted, values as arrays, the volatile fields left out), as well as the action, resource, body and stored state. |
+| `tickets.duplicate-keys-refused`, `tickets.non-canonical-refused` (CORE-5) | A strict JSON reader refuses duplicate member names and numbers outside the double range (`1e999`) before the body is used. The earlier RFC 8785 refusal only saw values after `JSON.parse`, which had already dropped duplicates and turned `1e999` into `Infinity`. |
+| `responses.gated-shape` (CORE-12) | `resume.retry_with_header` is `HITL-Ticket`. The gate accepts `HITL-Ticket`, `X-HITL-Ticket` and the `hitl_ticket` form field, and refuses a request naming two different tickets without redeeming either (HGK-Core 5.3). |
+| `responses.outcomes-shape` (CORE-12) | An unknown ticket gives 404; the other `ticket_invalid` reasons stay 409. The `rate_limited` body also gains `retry_after`. |
+| `responses.configured-origins` (CORE-13) | Not a prototype fault: see D7. |
+
+**Choices (for review):**
+
+- **A request naming two different tickets is refused with the same 400 `invalid_input` as other unusable requests,** not a new outcome: the spec has no outcome for it, and `ticket_invalid`'s reasons describe one ticket.
+- **The hash's route is still the action name.** The spec says route template and resource ID; the prototype has one action per route template and keeps the resource ID separately, so they are equivalent here.
+- **Web flows are unaffected.** The hash now includes the method, so a ticket created by an API `PUT` can't be redeemed by the web form's `POST`. The end-to-end specs for the gate, handoff, autoresume, journey, handover and approval pass.
+
+**More suite fixes, found while verifying (both in the same kit pull request as D1):**
+
+- **D7:** the suite's `raw()` helper (used where a test forges `Host` headers) sent no `Origin`, so the prototype refused it before reaching the code CORE-13 tests. It now sends the target's origin on state-changing requests.
+- **D8:** once those requests got through, the prototype saw the primary session's client change (`client_context_changed`, its handover detection) and escalated it to `handover_suspected`, so later tests on that session were treated as an agent's. Cause: `fetch` sent `User-Agent: node` and `http.request` sent none. Every request from the suite now sends `User-Agent: hgk-conformance`.
+
+**Still open:** D2 (CSRF token config) and the prototype's own passkey wire format (D3).
