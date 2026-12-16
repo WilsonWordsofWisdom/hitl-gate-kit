@@ -46,6 +46,23 @@
           "additionalProperties": { "$ref": "#/$defs/profiles" }
         },
         "credential_cooling_off_seconds": { "type": "integer", "minimum": 0 },
+        "attestation_trust_anchors": {
+          "description": "The authenticator models trusted to approve critical actions, by the public key of their attestation certificate (APR-8). Absent or empty: no authenticator is trusted, so none can approve a critical action. A test anchor is never listed here: it is trusted in test mode only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "public_key_pem"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "public_key_pem": {
+                "description": "A PEM-encoded public key (SubjectPublicKeyInfo).",
+                "type": "string",
+                "pattern": "^-----BEGIN PUBLIC KEY-----"
+              }
+            }
+          }
+        },
         "max_failed_attempts": {
           "description": "Default 5. Values above 5 are not recommended (CORE-19).",
           "type": "integer",
