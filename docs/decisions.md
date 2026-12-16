@@ -577,3 +577,31 @@ Prototype pull request: the approval page and the approval-fatigue limits (branc
 
 - `approver.unusual-characters-blocked` (APR-10) skips: it needs a `state_change` for a gated action in the config, and the prototype's page doesn't yet block bidirectional and confusable characters in the summary.
 - `approver.cross-device-session-mode` (APR-6) skips: it needs `actor.declare_headers`. The prototype lets the approval happen from the same session as the agent's request; refusing that changes many end-to-end tests, so it is its own change.
+
+## 2026-12-16: Group 3.4, passkeys (K4 step 3.4)
+
+Prototype pull request: field names, attestation and gated credential changes (branch `feature/k4-3-4-passkeys`, three commits). The suite's run against a production build: **49 pass, 5 fail** at Level 2 (was 46 and 5 before part 3). `approver.attestation` (APR-8) and the three APR-9 tests (`credential-change-gated`, `credential-notice`, `cooling-off`) now pass. The five failures are for groups 3.5 and 3.6: `approver.policy-version-recorded`, `audit.records-complete`, `limits.ticket-creation-rate`, `limits.approval-attempt-rate`, `limits.failed-approval-attempts`.
+
+| Part | Fix in the prototype |
+|---|---|
+| **D3, field names** | Registration and approval routes use the kit's `enrolment_code`, `challenge_id` and `credential_id`. The suite's proxy no longer renames fields; it only adds the CSRF token (D2). |
+| **APR-8, attestation** | Registration asks for direct attestation and stores the attestation certificate's public key. A critical approval is refused (`not_attested`) unless that key matches a trust anchor in force at that moment. The declared anchors are empty; the suite's test key is trusted only while test mode is on. Passkeys registered before this count as unattested. Migration `0010`. |
+| **APR-9, credential changes** | `approver_credential_add` (`POST /api/passkeys/add`) and `approver_credential_remove` (`DELETE /api/passkeys/{id}`) are critical gated actions. The first-passkey route takes an enrolment code only, and a code no longer adds a second passkey to an account that has one. A new passkey can't approve until `gate.credential_cooling_off_seconds` (default 86400, changeable in the policy file) has passed. Each add or removal records a notice (no sign-in link), shown on the Passkeys page and in the test hook. Migration `0011`. Policy version 4. |
+
+**Choices (for review):**
+
+- **The attestation anchors are a constant in the prototype's code, not in the policy file.** The kit's policy schema has no field for them and rejects unknown `gate` fields. APR-8 item 2 asks for the policy to be declared configuration; adding a field to `policy.schema.json` would be a spec change, so it is left for review.
+- **No fallback route for people without an attested authenticator yet.** APR-8 item 3 asks for one. Until it exists, an account whose passkeys carry no trusted attestation can't approve critical actions. The suite doesn't test the fallback; it stays a known gap.
+- **The demo sends no email or text.** A notice is recorded on the `in_app` channel and shown on the Passkeys page. A real service would also send it on the account's recovery channels.
+- **The Passkeys page adds a second passkey in two steps.** It registers the passkey, shows a link to the approval page, and a "Finish adding" button completes it after an existing passkey approves. A Playwright-driven browser is classed a suspected agent and is denied the action, so the end-to-end test checks that denial; the approved path is covered by the suite.
+- **Removing a passkey has an API route but no button yet.**
+
+**Suite change, D9: the three APR-9 tests send their requests from the suite's HTTP client, not the Chrome page.** (Kit commit `ca9d4f6`; revert it with `git revert ca9d4f6`.)
+
+- **Why:** the lab sent the registration options and the credential-add request from its Chrome page, which Playwright drives. The prototype classes a driven browser as a suspected agent and its policy denies suspected agents the credential-add action, so the add never reached the gate and the three tests failed with `403`. The spec only requires the action to be critical and gated; denying agents is stricter, and the suite shouldn't fail a service for it.
+- **What changed:** the options and the gated add (and its retry with the ticket) now go through `ctx.as.primary`, one session. The browser still makes the registration response, which sends no request. Nothing else in the tests changed: the ungated route must still refuse, the add must be gated, an approval completes it, a notice must follow, and the new passkey must not approve during cooling-off.
+- **Security posture:** unchanged for the kit and the prototype. No requirement is relaxed and the prototype keeps denying agents. The only thing the suite stops doing is incidentally exercising "a driven browser is refused", which the prototype's own end-to-end test covers and the kit doesn't require.
+- **To go back:** revert the commit. The three tests then post from the lab page again and fail against a service that denies automated browsers, as they did before. No config or spec depends on it.
+- **Rejected alternative:** gating (not denying) suspected agents for the credential-add action in the prototype. That would let an agent request a new passkey for the account; only a person's approval, the notice and the cooling-off would stop it.
+
+**Still open:** D2 (CSRF token config), the fallback approver profile (APR-8 item 3), a remove button on the Passkeys page, and groups 3.5 and 3.6.
