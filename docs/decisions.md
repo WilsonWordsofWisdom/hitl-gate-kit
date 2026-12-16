@@ -553,3 +553,27 @@ Prototype pull request: the policy to the kit's format (branch `feature/k4-3-2-p
 - **Not added to the policy:** `max_pending`, `credential_cooling_off_seconds`, `max_failed_attempts`, `decline_cooldown_seconds`, `cross_device`. They belong with the behaviour in groups 3.3 to 3.5, and listing them earlier would claim limits the prototype doesn't enforce.
 
 **Still skipped:** `approver.disallowed-profile-refused` needs a gated action whose profiles exclude `webauthn`; the prototype has none, so the refusal is covered by its own end-to-end test (a ticket made to allow only `oidc` can't be approved with a passkey).
+
+## 2026-12-15: Group 3.3, approver (K4 step 3.3)
+
+Prototype pull request: the approval page and the approval-fatigue limits (branch `feature/k4-3-3-approver`). The suite's run against a production build: **45 pass, 6 fail** at Level 2. The group's five tests now pass: `approver.page-headers`, `approver.wrong-account-hidden`, `approver.confirmation-code`, `approver.pending-cap` and `approver.decline-cooldown`. The six that still fail belong to groups 3.4 to 3.6.
+
+| Failure | Fix in the prototype |
+|---|---|
+| `approver.page-headers` (APR-10) | `/approve/*` sends `Referrer-Policy: no-referrer`. The page also redirected nothing before; now a request with a query string gets a redirect to the clean URL (built from `APP_ORIGIN`), because Next.js copies the request URL into the page's HTML. |
+| `approver.wrong-account-hidden` (APR-10) | A signed-in account that doesn't own the ticket gets the same 404 as a ticket that doesn't exist. Before, it saw "belongs to another account", which confirmed the ticket was real. Someone signed out sees the same generic sign-in prompt for any ticket ID. |
+| `approver.confirmation-code` (APR-7) | Each ticket gets a 4-character code (no look-alike characters, from the CSPRNG, unrelated to the ticket ID). It is in the gated response (`confirmation_code`), on the approval page, on the phone page, and on the requesting screen's handoff panel. |
+| `approver.pending-cap` (APR-7) | At most `gate.max_pending` pending tickets per account. A request over it gets `rate_limited` with `retry_after` and no ticket is created. The count and the insert run under one per-user database lock, so two requests at once can't both pass. |
+| `approver.decline-cooldown` (APR-7) | After the person declines, new requests for the account get `rate_limited` for `gate.decline_cooldown_seconds`. A superseded ticket is not a decline. |
+
+**Choices (for review):**
+
+- **The cap and the pause are in the policy file, with defaults.** `gate.max_pending` (1 to 5; the kit's limit is 5, recommended 3) and `gate.decline_cooldown_seconds` (recommended 120; 0 turns it off). The prototype ships 3 and 120, and applies those if the file sets neither, because different systems will enforce their rules differently. The policy version is now 3.
+- **`Origin: null` is accepted on the approval endpoints** when the session's CSRF token is valid. With `Referrer-Policy: no-referrer`, browsers send `Origin: null` on same-origin form posts and fetches, so the old same-origin check would have refused every real approval. The CSRF token, not the origin, is what protects them.
+- **Migration `0009`** adds the nullable `confirmation_code` column. Tickets made before it have no code. Apply it by hand with `npm run db:migrate` before merging.
+- **The test suites needed a way past the cap.** The integration and end-to-end tests make many tickets for one account; they clear tickets before each test, and the tests that make several at once pass a policy with a higher cap.
+
+**Not done, still open in this group:**
+
+- `approver.unusual-characters-blocked` (APR-10) skips: it needs a `state_change` for a gated action in the config, and the prototype's page doesn't yet block bidirectional and confusable characters in the summary.
+- `approver.cross-device-session-mode` (APR-6) skips: it needs `actor.declare_headers`. The prototype lets the approval happen from the same session as the agent's request; refusing that changes many end-to-end tests, so it is its own change.
