@@ -99,14 +99,20 @@ export function send(
 export const optionsOf = (a: Attempt) =>
   (a.options.json?.options ?? fail(`No options (${a.options.status})`)) as { challenge: string };
 
-/** Adds a second passkey to the primary account through the gated credential_add action. */
-async function addSecondPasskey(ctx: Context): Promise<string> {
+/**
+ * The first half of adding a second passkey to the primary account: registration options and the
+ * gated credential_add request, both from the suite's own client (one session). The browser only
+ * makes the registration response, which sends nothing, so a service that treats a driven
+ * browser as an agent (and refuses it credential changes) still gets the request a person's
+ * session would send.
+ */
+async function requestSecondPasskey(ctx: Context) {
   const spec = ctx.config.approver.credential_add ?? skip("No approver.credential_add configured");
-  const l = lab(ctx);
   const d = approverDefaults(ctx.config);
-  const opts = await l.post(ctx.accounts.primary, d.registerOptions, {});
+  const client = ctx.as.primary;
+  const opts = await client.send(d.registerOptions, { body: {} });
   if (!ok(opts)) fail(`Registration options for a second passkey gave ${opts.status}`);
-  const registration = (await l.register(ctx.accounts.primary, opts.json?.options)) as {
+  const registration = (await lab(ctx).register(ctx.accounts.primary, opts.json?.options)) as {
     id: string;
   };
   const body = JSON.parse(
@@ -114,13 +120,21 @@ async function addSecondPasskey(ctx: Context): Promise<string> {
       .replace('"{challenge_id}"', JSON.stringify(opts.json?.challenge_id))
       .replace('"{registration}"', JSON.stringify(registration)),
   ) as object;
-  const gated = await l.post(ctx.accounts.primary, spec.path, body);
+  return { spec, d, client, opts, registration, body };
+}
+
+/** Adds a second passkey to the primary account through the gated credential_add action. */
+async function addSecondPasskey(ctx: Context): Promise<string> {
+  const { spec, client, registration, body } = await requestSecondPasskey(ctx);
+  const gated = await client.send(spec.path, { body, method: spec.method });
   if (gated.json?.status !== "requires_human_approval")
     fail(`Adding a passkey wasn't gated (${gated.status})`);
   await ctx.driver.approve(ctx.accounts.primary, String(gated.json?.continue_url));
   for (let i = 0; i < 20; i++) {
-    const r = await l.post(ctx.accounts.primary, spec.path, body, {
-      "HITL-Ticket": String(gated.json?.ticket_id),
+    const r = await client.send(spec.path, {
+      body,
+      method: spec.method,
+      headers: { "HITL-Ticket": String(gated.json?.ticket_id) },
     });
     if (ok(r)) return registration.id;
     if (r.json?.reason !== "not_approved")
@@ -408,24 +422,12 @@ export const APPROVER_TESTS: TestCase[] = [
     title: "Adding a passkey is a gated action, and the ungated route refuses it",
     requirements: ["APR-9"],
     async run(ctx) {
-      const spec =
-        ctx.config.approver.credential_add ?? skip("No approver.credential_add configured");
-      const l = lab(ctx);
-      const d = approverDefaults(ctx.config);
-      const opts = await l.post(ctx.accounts.primary, d.registerOptions, {});
-      if (!ok(opts)) fail(`Registration options for a second passkey gave ${opts.status}`);
-      const registration = await l.register(ctx.accounts.primary, opts.json?.options);
-      const direct = await l.post(ctx.accounts.primary, d.registerVerify, {
-        challenge_id: opts.json?.challenge_id,
-        response: registration,
+      const { spec, d, client, opts, registration, body } = await requestSecondPasskey(ctx);
+      const direct = await client.send(d.registerVerify, {
+        body: { challenge_id: opts.json?.challenge_id, response: registration },
       });
       if (ok(direct)) fail("A second passkey was stored through the ungated route");
-      const body = JSON.parse(
-        JSON.stringify(spec.body ?? {})
-          .replace('"{challenge_id}"', JSON.stringify(opts.json?.challenge_id))
-          .replace('"{registration}"', JSON.stringify(registration)),
-      ) as object;
-      const gated = await l.post(ctx.accounts.primary, spec.path, body);
+      const gated = await client.send(spec.path, { body, method: spec.method });
       if (gated.json?.status !== "requires_human_approval")
         fail(`Adding a passkey wasn't gated (${gated.status})`);
     },

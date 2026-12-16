@@ -24,6 +24,7 @@ A policy is a YAML or JSON document. Its JSON Schema is [`schemas/policy.schema.
 | `gate.profiles` | list of profile names | The approver profiles allowed by default: `webauthn`, `oidc`, `ciba` |
 | `gate.action_profiles` | map: action name → list of profile names, optional | A per-action override of `gate.profiles` (APR-11) |
 | `gate.credential_cooling_off_seconds` | integer ≥ 0 | How long a new approver credential waits before it can approve (APR-9) |
+| `gate.attestation_trust_anchors` | list of `{ name, public_key_pem }`, optional | The authenticator models trusted to approve critical actions: the public key (PEM) of each model's attestation certificate (APR-8). Absent or empty means none is trusted. A conformance test anchor is never listed here (APR-8 item 4) |
 | `gate.max_failed_attempts` | integer ≥ 1, default 5 | Failed approval attempts before a ticket is rejected (CORE-19). Values above 5 are not recommended and show as a warning in the conformance report |
 | `gate.max_pending` | integer, 1 to 5 | Pending tickets allowed per user (APR-7) |
 | `gate.decline_cooldown_seconds` | integer ≥ 0 | Pause on new tickets after a decline (APR-7) |

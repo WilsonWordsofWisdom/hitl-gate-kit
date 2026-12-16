@@ -1,0 +1,24 @@
+# A policy that declares one trusted authenticator model (APR-8). The key is the suite's
+# public test key, used here only as sample text: a real policy lists its approved models.
+version: 8
+
+read_only: []
+
+actions:
+  pay_invoice:                { human: gate, declared_agent: gate, suspected_agent: gate, unknown: gate }
+  approver_credential_add:    { human: gate, declared_agent: deny, suspected_agent: deny, unknown: gate }
+  approver_credential_remove: { human: gate, declared_agent: deny, suspected_agent: deny, unknown: gate }
+  recovery_change:            { human: gate, declared_agent: deny, suspected_agent: deny, unknown: gate }
+
+critical: [pay_invoice, approver_credential_add, approver_credential_remove, recovery_change]
+
+gate:
+  ttl_seconds: 600
+  profiles: [webauthn]
+  attestation_trust_anchors:
+    - name: example-security-key
+      public_key_pem: |
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjWF+ZclQjmS8xWc6yCpnmdo8FEZo
+        LCWMRj//31jf0vo+bDeLU9eVxKTf+0GZ7deGLyOrrwIDtLiRG6BWmZThAQ==
+        -----END PUBLIC KEY-----
