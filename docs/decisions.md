@@ -532,3 +532,48 @@ Prototype pull request: gate, tickets and responses (branch `feature/k4-3-1-gate
 - **D8:** once those requests got through, the prototype saw the primary session's client change (`client_context_changed`, its handover detection) and escalated it to `handover_suspected`, so later tests on that session were treated as an agent's. Cause: `fetch` sent `User-Agent: node` and `http.request` sent none. Every request from the suite now sends `User-Agent: hgk-conformance`.
 
 **Still open:** D2 (CSRF token config) and the prototype's own passkey wire format (D3).
+
+## 2026-12-15: Group 3.2, policy (K4 step 3.2)
+
+Prototype pull request: the policy to the kit's format (branch `feature/k4-3-2-policy`). The suite's run against it: **39 pass, 10 fail** (was 37 and 12). `policy.export-valid` and `policy.reserved-actions-critical` (POL-1) now pass.
+
+| Failure | Fix in the prototype |
+|---|---|
+| `policy.export-valid`, `policy.reserved-actions-critical` (POL-1) | The policy lists the three reserved actions (`recovery_change`, `approver_credential_add`, `approver_credential_remove`) under `actions` and `critical`, never allowed. `gate` uses the kit's shape: `profiles: [webauthn]` replaces `methods: [passkey, device]`, and the unused `human_fresh_auth_skip_seconds` is gone. Version 2. |
+| `approver.policy-version-recorded` (APR-11) | **Half done.** Tickets now record the policy version and the allowed profiles at creation, and the approve route refuses a method whose profile the ticket doesn't allow. The suite's check reads a `ticket_created` audit record, which the prototype can't write until group 3.6, so it still fails. |
+
+**Also:** the prototype's start-up now refuses a policy that breaks POL-1 (a class looser than `unknown`, or a reserved action missing, not critical or allowed). Before, only the suite's check of the exported policy caught that.
+
+**Choices (for review):**
+
+- **The recovery-contact action is renamed `update_contact` to `recovery_change`,** the reserved name, rather than listing both. The MCP tool keeps its name `update_contact` (agents already use it); only the policy action, and so the `denied` response's `action`, the journey page's error key and the Poppy task list, change.
+- **The two credential actions are in the policy before their routes are gated.** They are never allowed, and denied to declared and suspected agents, so listing them changes nothing today. The route-coverage and snapshot tests name them as exempt, with the reason; step 3.4 (APR-9) removes the exemption.
+- **`passkey` and `device` both map to the `webauthn` profile.** A passkey on the same device or on the person's phone is the same profile; the cross-device rules are APR-6.
+- **Migration `0008`** adds two nullable columns to `hitl_tickets` (`policy_version`, `allowed_profiles`). Tickets made before it have neither, and are treated as allowing `webauthn`, what the service offered then. Per the prototype's README, it is applied by hand with `npm run db:migrate` before merging.
+- **Not added to the policy:** `max_pending`, `credential_cooling_off_seconds`, `max_failed_attempts`, `decline_cooldown_seconds`, `cross_device`. They belong with the behaviour in groups 3.3 to 3.5, and listing them earlier would claim limits the prototype doesn't enforce.
+
+**Still skipped:** `approver.disallowed-profile-refused` needs a gated action whose profiles exclude `webauthn`; the prototype has none, so the refusal is covered by its own end-to-end test (a ticket made to allow only `oidc` can't be approved with a passkey).
+
+## 2026-12-15: Group 3.3, approver (K4 step 3.3)
+
+Prototype pull request: the approval page and the approval-fatigue limits (branch `feature/k4-3-3-approver`). The suite's run against a production build: **45 pass, 6 fail** at Level 2. The group's five tests now pass: `approver.page-headers`, `approver.wrong-account-hidden`, `approver.confirmation-code`, `approver.pending-cap` and `approver.decline-cooldown`. The six that still fail belong to groups 3.4 to 3.6.
+
+| Failure | Fix in the prototype |
+|---|---|
+| `approver.page-headers` (APR-10) | `/approve/*` sends `Referrer-Policy: no-referrer`. The page also redirected nothing before; now a request with a query string gets a redirect to the clean URL (built from `APP_ORIGIN`), because Next.js copies the request URL into the page's HTML. |
+| `approver.wrong-account-hidden` (APR-10) | A signed-in account that doesn't own the ticket gets the same 404 as a ticket that doesn't exist. Before, it saw "belongs to another account", which confirmed the ticket was real. Someone signed out sees the same generic sign-in prompt for any ticket ID. |
+| `approver.confirmation-code` (APR-7) | Each ticket gets a 4-character code (no look-alike characters, from the CSPRNG, unrelated to the ticket ID). It is in the gated response (`confirmation_code`), on the approval page, on the phone page, and on the requesting screen's handoff panel. |
+| `approver.pending-cap` (APR-7) | At most `gate.max_pending` pending tickets per account. A request over it gets `rate_limited` with `retry_after` and no ticket is created. The count and the insert run under one per-user database lock, so two requests at once can't both pass. |
+| `approver.decline-cooldown` (APR-7) | After the person declines, new requests for the account get `rate_limited` for `gate.decline_cooldown_seconds`. A superseded ticket is not a decline. |
+
+**Choices (for review):**
+
+- **The cap and the pause are in the policy file, with defaults.** `gate.max_pending` (1 to 5; the kit's limit is 5, recommended 3) and `gate.decline_cooldown_seconds` (recommended 120; 0 turns it off). The prototype ships 3 and 120, and applies those if the file sets neither, because different systems will enforce their rules differently. The policy version is now 3.
+- **`Origin: null` is accepted on the approval endpoints** when the session's CSRF token is valid. With `Referrer-Policy: no-referrer`, browsers send `Origin: null` on same-origin form posts and fetches, so the old same-origin check would have refused every real approval. The CSRF token, not the origin, is what protects them.
+- **Migration `0009`** adds the nullable `confirmation_code` column. Tickets made before it have no code. Apply it by hand with `npm run db:migrate` before merging.
+- **The test suites needed a way past the cap.** The integration and end-to-end tests make many tickets for one account; they clear tickets before each test, and the tests that make several at once pass a policy with a higher cap.
+
+**Not done, still open in this group:**
+
+- `approver.unusual-characters-blocked` (APR-10) skips: it needs a `state_change` for a gated action in the config, and the prototype's page doesn't yet block bidirectional and confusable characters in the summary.
+- `approver.cross-device-session-mode` (APR-6) skips: it needs `actor.declare_headers`. The prototype lets the approval happen from the same session as the agent's request; refusing that changes many end-to-end tests, so it is its own change.
