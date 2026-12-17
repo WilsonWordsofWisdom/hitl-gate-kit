@@ -626,3 +626,23 @@ Prototype branch `feature/k4-3-5-limits`. The suite's run against a production b
 - **Rate limits themselves are still constants in the prototype** (declared in `hgk.config.yaml`). Only the per-ticket cap is in the policy file, because the spec puts it there.
 
 **Still open:** group 3.6 (audit records, AUD-1 and the `ticket_created` record), plus the items from 3.4.
+
+## 2026-12-17: Group 3.6, audit records (K4 step 3.6)
+
+The prototype wrote no audit records for what happens to a ticket, so `approver.policy-version-recorded` (APR-11) and `audit.records-complete` (AUD-1) failed. The suite's run against a production build: **54 pass, 0 fail**, 17 skipped and 5 not applicable. The failures that were left after 3.5 are gone. "Level 2: not passed yet" now means only the skipped tests (see below).
+
+| Part | Fix in the prototype |
+|---|---|
+| **Ticket events** | `request_log` gets two columns, `event` and `policy_version` (migration `0013`). The ticket service writes a record in the same place it changes the ticket: `ticket_created` (with the policy version), `ticket_superseded`, `ticket_approved`, `decline`, `ticket_rejected` (with its reason, for example `too_many_attempts`), `ticket_expired`, `redemption` (success or the failure reason) and `ticket_consumed`. |
+| **Approval attempts** | Every submission to the approve route is recorded as `approval_attempt`, with the ticket's policy version. |
+| **Redemptions refused early** | A ticket the gate refuses before redeeming (unknown, another session's, used, declined, expired) is also recorded as `redemption`. An unknown ID is stored only if it has the shape of a ticket ID. |
+| **Export** | The test hook maps `event` straight through and adds `policy_version`. Rows with a policy decision stay `decision`; rate-limited rows stay `rate_limited`. |
+
+**Choices (for review):**
+
+- **One table, not a second log.** The new events go into `request_log`, which already holds decisions and rate limits, so one export shows the whole trail. The guard's own tests and the "action finished" lookup now ignore rows that carry an `event`.
+- **Ticket events have no actor class.** The export leaves `actor_class` out for them, because the person approving isn't the class that made the request. `actor.default-unknown` read the field as "present" when it was `null`, and failed until it was omitted. This is a prototype fix; the suite is unchanged.
+- **Not written yet:** `credential_added`, `credential_removed`, `recovery_changed`, `observe_mode_on`/`off` and `policy_loaded` (AUD-1 items 6 to 8). No test needs them now, but a real Level 2 claim does. They stay open.
+- **AUD-3** (network address as a keyed HMAC that names its key) is still open: the prototype's address hash works but records no key ID. `audit.ip-not-reversible` passes.
+
+**Still skipped (17), with what each needs:** `approver.unusual-characters-blocked` (a `state_change` for a gated action), `approver.disallowed-profile-refused`, `approver.token-cannot-approve` (`tokens.valid_env`), the actor tests (`actor.declare_headers`, `tokens.delegated_env`), `audit.write-failure-blocks` (an inject hook) and `audit.evidence-minimised` (`actor.suspicious_headers`). These are configuration and hooks for the next K4 steps, not failures.
