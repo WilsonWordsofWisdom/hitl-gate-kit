@@ -606,3 +606,23 @@ Prototype pull request: field names, attestation and gated credential changes (b
 - **Rejected alternative:** gating (not denying) suspected agents for the credential-add action in the prototype. That would let an agent request a new passkey for the account; only a person's approval, the notice and the cooling-off would stop it.
 
 **Still open:** D2 (CSRF token config), the fallback approver profile (APR-8 item 3), a remove button on the Passkeys page, and groups 3.5 and 3.6. Two follow-ups from the anchors change: declaring anchors as certificate roots or the FIDO Metadata Service (APR-8 allows both; the new field is public keys only), and a suite check that the test key is not trusted outside test mode (APR-8 item 4; needs a run against a non-test-mode environment).
+
+## 2026-12-17: Group 3.5, limits (K4 step 3.5)
+
+Prototype branch `feature/k4-3-5-limits`. The suite's run against a production build: **52 pass, 2 fail** at Level 2 (was 49 and 5). The three limits tests (`limits.ticket-creation-rate`, `limits.approval-attempt-rate`, `limits.failed-approval-attempts`) now pass. The two failures left are for group 3.6: `approver.policy-version-recorded` and `audit.records-complete`.
+
+| Control | What was wrong in the prototype | Fix |
+|---|---|---|
+| CORE-15, ticket creation | The code allowed 20 requests a minute per account while the prototype's suite config declared 10. | The config now declares 20 (see choices). |
+| CORE-15, approval attempts | The limiter counted only refused attempts, and its 429 body was `{ "error": "rate_limited" }`, which isn't the kit's `rate_limited` outcome. | Every approval submission counts. The 429 carries the kit's body (`status`, `message_for_user`, `retry_after`) and a `Retry-After` header; the old `error` field stays for the approval page. |
+| CORE-15, network addresses | IPv6 addresses were used whole, so one network could use many addresses. | IPv6 addresses are grouped by their /64 prefix before they are hashed. IPv4 is unchanged. |
+| CORE-19 | Nothing limited failed attempts on one ticket. | `hitl_tickets.failed_attempts` (migration `0012`). A refused approval submission adds one; at `gate.max_failed_attempts` (new in the policy file, default 5, policy version 6) the ticket becomes `rejected` with reason `too_many_attempts`. The approval page, phone page and console show it. |
+
+**Choices (for review):**
+
+- **Ticket creation limit: the config was changed, not the code.** The spec lets the deployment set the limit and requires it to be declared, so 20 declared and enforced is conformant. Lowering the code to 10 was the alternative; it was not chosen because it would also refuse people who make a few legitimate requests in a minute.
+- **Approval attempts: every submission counts, not only refused ones.** The spec says attempts. A person approving makes one or two, so the limit of 10 a minute leaves plenty of room.
+- **Which refusals count toward a ticket's cap:** a malformed body, a disallowed profile, a bad or reused challenge, an unknown credential, a credential in its cooling-off, a failed attestation check and a failed assertion. Submissions to a ticket that is already decided or expired don't count.
+- **Rate limits themselves are still constants in the prototype** (declared in `hgk.config.yaml`). Only the per-ticket cap is in the policy file, because the spec puts it there.
+
+**Still open:** group 3.6 (audit records, AUD-1 and the `ticket_created` record), plus the items from 3.4.
