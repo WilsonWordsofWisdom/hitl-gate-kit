@@ -20,15 +20,13 @@ type Gated = Pick<Reply, "json">;
 export const ok = (r: { status: number }) => r.status >= 200 && r.status < 300;
 export const ticketOf = (r: Gated) => String(r.json?.ticket_id);
 export const continueOf = (r: Gated) => String(r.json?.continue_url);
-const pollOf = (r: Gated) => String((r.json?.resume as { poll?: string } | undefined)?.poll);
 
 export const lab = (ctx: Context): WebAuthnLab =>
   ctx.driver.lab ?? skip("Needs the webauthn-virtual driver (its lab steps)");
 
 /** The ticket's state, as its requester sees it. */
 export async function statusOf(ctx: Context, gated: Gated, by: Client = ctx.as.primary) {
-  const json = (await by.send(pollOf(gated))).json;
-  return { state: String(json?.state), reason: json?.reason };
+  return ctx.ticketState(gated, by);
 }
 
 async function stateOf(ctx: Context, gated: Gated, by: Client = ctx.as.primary): Promise<string> {

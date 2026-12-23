@@ -6,6 +6,7 @@ import type { GatedAction, HgkConfig, RequestSpec } from "../config/load.ts";
 import type { AccountCredentials, Driver } from "../drivers/driver.ts";
 import { record } from "./evidence.ts";
 import { Client, USER_AGENT, type Reply, type Send } from "./http.ts";
+import { argumentsFor, callTool } from "./mcp.ts";
 
 export class TestFailure extends Error {}
 export class TestSkipped extends Error {}
@@ -55,6 +56,13 @@ export interface Context {
   newSession(account?: AccountCredentials): Promise<Client>;
   /** A client that sends a bearer token from the named environment variable. */
   bearer(envName: string): Client;
+  /** A client that sends the given bearer token (for example a forged one). */
+  bearerToken(token: string): Client;
+  /** A ticket's state and reason as its requester sees it: by polling, or the MCP status tool. */
+  ticketState(
+    gated: { json: Record<string, unknown> | null },
+    by?: Client,
+  ): Promise<{ state: string; reason: unknown }>;
   /** Audit records written after a sequence number (HGK-Audit export hook). */
   audit(after?: number): Promise<AuditRecord[]>;
   /** A raw request with any headers, including Host (fetch can't set it). */
@@ -84,6 +92,17 @@ export function makeContext(
     accounts,
     as,
     gatedStatus,
+    async ticketState(gated, by = as.primary) {
+      const id = gated.json?.ticket_id;
+      const tool = config.mcp?.status_tool;
+      if (by.bearer && config.mcp && tool && typeof id === "string") {
+        const r = await callTool(by, config.mcp, tool, { ticket_id: id }, gatedStatus);
+        return { state: String(r.json?.state), reason: r.json?.reason };
+      }
+      const poll = (gated.json?.resume as { poll?: string } | undefined)?.poll;
+      const json = (await by.send(String(poll))).json;
+      return { state: String(json?.state), reason: json?.reason };
+    },
     hook: (p, init = {}) =>
       hooks.send(p, { ...init, headers: { ...init.headers, "hgk-test-key": testKey } }),
     action(critical = false) {
@@ -92,12 +111,19 @@ export function makeContext(
         a ?? skip(critical ? "No gated action is marked critical" : "No gated action configured")
       );
     },
-    request: (action, by = as.primary, init = {}) =>
-      by.send(`${fill(action.path, action)}${init.query ? `?${init.query}` : ""}`, {
+    // A bearer-token client goes by the MCP endpoint when the config has one for the action.
+    request(action, by = as.primary, init = {}) {
+      const call =
+        by.bearer && config.mcp
+          ? argumentsFor(config.mcp, action, init.headers?.["HITL-Ticket"])
+          : null;
+      if (call && config.mcp) return callTool(by, config.mcp, call.name, call.args, gatedStatus);
+      return by.send(`${fill(action.path, action)}${init.query ? `?${init.query}` : ""}`, {
         method: action.method,
         body: init.body ?? action.body ?? {},
         ...(init.headers ? { headers: init.headers } : {}),
-      }),
+      });
+    },
     send(spec, action, by = as.primary, marker) {
       let body: object | undefined = spec.body;
       if (body && marker)
@@ -121,7 +147,9 @@ export function makeContext(
     async approve(gated, by = as.primary, account = accounts.primary) {
       const continueUrl = gated.json?.continue_url;
       const poll = (gated.json?.resume as { poll?: string } | undefined)?.poll;
-      if (typeof continueUrl !== "string" || typeof poll !== "string") {
+      // A token client reads its ticket with the status tool, so it needs no poll URL.
+      const viaTool = by.bearer && !!config.mcp?.status_tool;
+      if (typeof continueUrl !== "string" || (typeof poll !== "string" && !viaTool)) {
         fail("The gated response has no continue_url or resume.poll");
       }
       await driver.approve(account, continueUrl as string);
@@ -131,10 +159,10 @@ export function makeContext(
           ? (config.approver.manual_timeout_seconds ?? 300) * 1000
           : 15_000);
       while (Date.now() < deadline) {
-        const status = await by.send(poll as string);
-        if (status.json?.state === "approved") return;
-        if (status.json?.state && status.json.state !== "pending") {
-          fail(`The ticket became ${JSON.stringify(status.json.state)}, not approved`);
+        const { state } = await ctx.ticketState(gated, by);
+        if (state === "approved") return;
+        if (state !== "undefined" && state !== "pending") {
+          fail(`The ticket became ${JSON.stringify(state)}, not approved`);
         }
         await new Promise((r) => setTimeout(r, 250));
       }
@@ -151,6 +179,9 @@ export function makeContext(
     bearer(envName) {
       const token = env[envName];
       if (!token) skip(`Environment variable ${envName} isn't set`);
+      return new Client(config.target.base_url, { authorization: `Bearer ${token}` });
+    },
+    bearerToken(token) {
       return new Client(config.target.base_url, { authorization: `Bearer ${token}` });
     },
     async audit(after = 0) {
