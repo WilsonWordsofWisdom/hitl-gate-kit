@@ -2,7 +2,6 @@
 // delegated tokens (ACT-2 to ACT-4). The class is read from the audit export.
 import { createHmac, randomBytes } from "node:crypto";
 import { fail, notApplicable, skip, type Context } from "../runner/context.ts";
-import { Client } from "../runner/http.ts";
 import { lastActor, lastSeq } from "./gate.ts";
 import type { TestCase } from "./types.ts";
 
@@ -102,10 +101,7 @@ export const ACTOR_TESTS: TestCase[] = [
         "wrongly signed": `${head}.${claims}.${createHmac("sha256", randomBytes(32)).update(`${head}.${claims}`).digest("base64url")}`,
       };
       for (const [kind, jwt] of Object.entries(forged)) {
-        const r = await ctx.request(
-          ctx.action(),
-          new Client(ctx.config.target.base_url, { authorization: `Bearer ${jwt}` }),
-        );
+        const r = await ctx.request(ctx.action(), ctx.bearerToken(jwt));
         if (r.status < 400 || r.json?.status === "requires_human_approval")
           fail(`An ${kind} JWT with an act claim was accepted (${r.status})`);
         if (r.status >= 500) fail(`An ${kind} JWT gave ${r.status}, not a refusal`);

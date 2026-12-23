@@ -4,7 +4,16 @@
   "description": "hgk.config.yaml: tells the conformance suite how to reach and drive a target service in its test environment (implementation plan K3 step 1). Credentials are never written here: accounts name the environment variables that hold them.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "target", "sign_in", "accounts", "approver", "gate", "hooks", "gated_actions"],
+  "required": [
+    "version",
+    "target",
+    "sign_in",
+    "accounts",
+    "approver",
+    "gate",
+    "hooks",
+    "gated_actions"
+  ],
   "properties": {
     "version": { "const": 1 },
     "target": {
@@ -50,19 +59,50 @@
       "required": ["driver"],
       "properties": {
         "driver": { "enum": ["webauthn-virtual", "manual"] },
-        "register_options": { "$ref": "#/$defs/path", "description": "Passkey registration options endpoint (schemas/openapi.yaml, tag Approval). Default /webauthn/register/options." },
-        "register_verify": { "$ref": "#/$defs/path", "description": "Passkey registration verification endpoint. Default /webauthn/register/verify." },
-        "approve_button": { "type": "string", "minLength": 1, "description": "CSS selector of the approval page's approve button. Default #approve." },
-        "decline_button": { "type": "string", "minLength": 1, "description": "CSS selector of the decline button. Default #decline." },
-        "manual_timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 3600, "description": "How long the manual driver waits for a person. Default 300." },
+        "register_options": {
+          "$ref": "#/$defs/path",
+          "description": "Passkey registration options endpoint (schemas/openapi.yaml, tag Approval). Default /webauthn/register/options."
+        },
+        "register_verify": {
+          "$ref": "#/$defs/path",
+          "description": "Passkey registration verification endpoint. Default /webauthn/register/verify."
+        },
+        "approve_button": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CSS selector of the approval page's approve button. Default #approve."
+        },
+        "decline_button": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CSS selector of the decline button. Default #decline."
+        },
+        "manual_timeout_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "How long the manual driver waits for a person. Default 300."
+        },
         "endpoints": {
           "description": "The approval endpoints (schemas/openapi.yaml, tag Approval), as templates with {ticket_id}. Used by the approver tests to send requests the page wouldn't.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "options": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/webauthn/options." },
-            "approve": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/approve." },
-            "decline": { "type": "string", "pattern": "^/\\S*\\{ticket_id\\}\\S*$", "description": "Default /approve/{ticket_id}/decline." }
+            "options": {
+              "type": "string",
+              "pattern": "^/\\S*\\{ticket_id\\}\\S*$",
+              "description": "Default /approve/{ticket_id}/webauthn/options."
+            },
+            "approve": {
+              "type": "string",
+              "pattern": "^/\\S*\\{ticket_id\\}\\S*$",
+              "description": "Default /approve/{ticket_id}/approve."
+            },
+            "decline": {
+              "type": "string",
+              "pattern": "^/\\S*\\{ticket_id\\}\\S*$",
+              "description": "Default /approve/{ticket_id}/decline."
+            }
           }
         },
         "credential_add": {
@@ -76,10 +116,25 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "status": { "description": "Status of the gated response (HGK-Core 5.1).", "enum": [403, 401, 202], "default": 403 },
-        "observe_mode": { "description": "This run is against the service in observe mode (CORE-16): the suite then runs only the observe-mode test. If your service supports observe mode, run the suite a second time with it on and this set to true.", "type": "boolean", "default": false },
-        "external_policy_engine": { "description": "Whether an external policy engine takes part (POL-2).", "type": "boolean", "default": false },
-        "audit_store": { "description": "How audit records are tamper-evident (AUD-4).", "enum": ["chained", "append_only"] },
+        "status": {
+          "description": "Status of the gated response (HGK-Core 5.1).",
+          "enum": [403, 401, 202],
+          "default": 403
+        },
+        "observe_mode": {
+          "description": "This run is against the service in observe mode (CORE-16): the suite then runs only the observe-mode test. If your service supports observe mode, run the suite a second time with it on and this set to true.",
+          "type": "boolean",
+          "default": false
+        },
+        "external_policy_engine": {
+          "description": "Whether an external policy engine takes part (POL-2).",
+          "type": "boolean",
+          "default": false
+        },
+        "audit_store": {
+          "description": "How audit records are tamper-evident (AUD-4).",
+          "enum": ["chained", "append_only"]
+        },
         "rate_limits": {
           "description": "The deployment's limits (CORE-15), so the suite knows when to expect rate_limited.",
           "type": "object",
@@ -95,16 +150,48 @@
       "description": "Test-mode hooks the service exposes in its test environment only (architecture section 8). Paths on the target's origin.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["test_key_env", "enrolment_code", "policy_export", "audit_export", "notification_log"],
+      "required": [
+        "test_key_env",
+        "enrolment_code",
+        "policy_export",
+        "audit_export",
+        "notification_log"
+      ],
       "properties": {
-        "test_key_env": { "$ref": "#/$defs/envName", "description": "Environment variable holding the key sent in the HGK-Test-Key header on every hook call." },
-        "enrolment_code": { "$ref": "#/$defs/path", "description": "Issues a one-time enrolment code for a test account (APR-5)." },
-        "policy_export": { "$ref": "#/$defs/path", "description": "Returns the loaded policy (POL-1)." },
-        "audit_export": { "$ref": "#/$defs/path", "description": "Returns audit records as written (HGK-Audit)." },
-        "notification_log": { "$ref": "#/$defs/path", "description": "Returns notices sent to test accounts (APR-9)." },
-        "reset": { "$ref": "#/$defs/path", "description": "Returns a test account and its test data to their starting state before a run (passkeys, tickets, cool-downs, rate counters, the data the gated actions use), so the suite can run repeatedly against the same environment. Without it, reset the test environment between runs." },
-        "inject": { "$ref": "#/$defs/path", "description": "Turns failure injection on or off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped." },
-        "ticket_lifetime_seconds": { "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.", "type": "integer", "minimum": 1, "maximum": 600 }
+        "test_key_env": {
+          "$ref": "#/$defs/envName",
+          "description": "Environment variable holding the key sent in the HGK-Test-Key header on every hook call."
+        },
+        "enrolment_code": {
+          "$ref": "#/$defs/path",
+          "description": "Issues a one-time enrolment code for a test account (APR-5)."
+        },
+        "policy_export": {
+          "$ref": "#/$defs/path",
+          "description": "Returns the loaded policy (POL-1)."
+        },
+        "audit_export": {
+          "$ref": "#/$defs/path",
+          "description": "Returns audit records as written (HGK-Audit)."
+        },
+        "notification_log": {
+          "$ref": "#/$defs/path",
+          "description": "Returns notices sent to test accounts (APR-9)."
+        },
+        "reset": {
+          "$ref": "#/$defs/path",
+          "description": "Returns a test account and its test data to their starting state before a run (passkeys, tickets, cool-downs, rate counters, the data the gated actions use), so the suite can run repeatedly against the same environment. Without it, reset the test environment between runs."
+        },
+        "inject": {
+          "$ref": "#/$defs/path",
+          "description": "Turns failure injection on or off: decision errors (CORE-3), audit write failures (AUD-5), the policy-engine stub (POL-2). Without it, those tests are skipped."
+        },
+        "ticket_lifetime_seconds": {
+          "description": "A shortened ticket lifetime set in test mode, so expiry can be tested quickly.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
       }
     },
     "unlisted_action": {
@@ -116,10 +203,58 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "valid_env": { "$ref": "#/$defs/envName", "description": "A token issued for this service." },
-        "foreign_env": { "$ref": "#/$defs/envName", "description": "A token issued for another service (another audience), which must be refused." },
-        "delegated_env": { "$ref": "#/$defs/envName", "description": "An RFC 8693 delegated token whose act claim names one actor." },
-        "other_actor_env": { "$ref": "#/$defs/envName", "description": "A delegated token for the same client and user, with a different actor." }
+        "valid_env": {
+          "$ref": "#/$defs/envName",
+          "description": "A token issued for this service."
+        },
+        "foreign_env": {
+          "$ref": "#/$defs/envName",
+          "description": "A token issued for another service (another audience), which must be refused."
+        },
+        "delegated_env": {
+          "$ref": "#/$defs/envName",
+          "description": "An RFC 8693 delegated token whose act claim names one actor."
+        },
+        "other_actor_env": {
+          "$ref": "#/$defs/envName",
+          "description": "A delegated token for the same client and user, with a different actor."
+        }
+      }
+    },
+    "mcp": {
+      "description": "For a service whose bearer tokens work at an MCP endpoint, not on its gated REST routes: how a token client performs each gated action as an MCP tool call. A request sent with a bearer token (tokens.*_env) then goes here, and the tool's result is read as the gate's answer: requires_human_approval is the gated response, ticket_invalid and denied keep their reasons. Calls are stateless JSON-RPC over HTTP (tools/call).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "tools"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path", "description": "The MCP endpoint, for example /mcp." },
+        "ticket_argument": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tool argument that carries an approved ticket's ID on a retry. Default hitl_ticket_id."
+        },
+        "status_tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A tool that takes { ticket_id } and returns { state, reason }: how a token client reads its ticket's state, since the REST status endpoint answers only the requesting session."
+        },
+        "tools": {
+          "description": "The tool for each gated action, keyed by the action's name in gated_actions. An action without one isn't sent over MCP.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "arguments": {
+                "type": "object",
+                "description": "Tool arguments; {resource_id} is replaced with the action's resource_id."
+              }
+            }
+          }
+        }
       }
     },
     "actor": {
@@ -127,8 +262,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "declare_headers": { "$ref": "#/$defs/headers", "description": "Headers by which a requester declares itself an agent (ACT-2 rule 2)." },
-        "suspicious_headers": { "$ref": "#/$defs/headers", "description": "Headers whose behaviour signals pass your score threshold (ACT-2 rule 3), including raw data such as timings that audit records must not keep (AUD-6)." }
+        "declare_headers": {
+          "$ref": "#/$defs/headers",
+          "description": "Headers by which a requester declares itself an agent (ACT-2 rule 2)."
+        },
+        "suspicious_headers": {
+          "$ref": "#/$defs/headers",
+          "description": "Headers whose behaviour signals pass your score threshold (ACT-2 rule 3), including raw data such as timings that audit records must not keep (AUD-6)."
+        }
       }
     },
     "observe": {
@@ -136,7 +277,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "notices": { "$ref": "#/$defs/path", "description": "A page or API path that announces observe mode to signed-in users, showing its end time as an RFC 3339 date-time (for example in a <time datetime> attribute)." },
+        "notices": {
+          "$ref": "#/$defs/path",
+          "description": "A page or API path that announces observe mode to signed-in users, showing its end time as an RFC 3339 date-time (for example in a <time datetime> attribute)."
+        },
         "toggle_probes": {
           "description": "Requests that try to turn observe mode on or change it (your admin routes, for example), sent as the primary account; none may change it.",
           "type": "array",
@@ -204,7 +348,10 @@
       "required": ["method", "path"],
       "properties": {
         "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-        "path": { "$ref": "#/$defs/path", "description": "{resource_id} is replaced with the action's resource_id." },
+        "path": {
+          "$ref": "#/$defs/path",
+          "description": "{resource_id} is replaced with the action's resource_id."
+        },
         "body": { "type": "object" }
       }
     }

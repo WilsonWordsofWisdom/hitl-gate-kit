@@ -75,6 +75,12 @@ export interface HgkConfig {
     declare_headers?: Record<string, string>;
     suspicious_headers?: Record<string, string>;
   };
+  mcp?: {
+    path: string;
+    ticket_argument?: string;
+    status_tool?: string;
+    tools: Record<string, { name: string; arguments?: Record<string, unknown> }>;
+  };
   observe?: { notices?: string; toggle_probes?: RequestSpec[] };
   gated_actions: GatedAction[];
 }
@@ -136,6 +142,15 @@ export function parseConfig(text: string, file = "hgk.config.yaml"): HgkConfig {
       return `${path}: ${e.message ?? "is invalid"}`;
     });
     throw new ConfigError(file, [...new Set(problems)]);
+  }
+
+  const names = new Set(data.gated_actions.map((a) => a.name));
+  const unknown = Object.keys(data.mcp?.tools ?? {}).filter((n) => !names.has(n));
+  if (unknown.length > 0) {
+    throw new ConfigError(
+      file,
+      unknown.map((n) => `mcp.tools.${n}: no gated action has this name`),
+    );
   }
 
   const url = new URL(data.target.base_url);

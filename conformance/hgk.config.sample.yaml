@@ -56,6 +56,13 @@ tokens: # optional: bearer tokens for API and MCP clients, each in an environmen
   delegated_env: HGK_TOKEN_DELEGATED # RFC 8693 delegated token, one actor
   other_actor_env: HGK_TOKEN_OTHER_ACTOR # same client and user, another actor
 
+mcp: # optional: if your bearer tokens work at an MCP endpoint, not on the REST routes above
+  path: /mcp
+  ticket_argument: hitl_ticket_id # the tool argument that carries an approved ticket (default)
+  status_tool: get_approval_status # takes { ticket_id }, returns { state, reason }
+  tools: # the tool for each gated action, by the action's name below
+    pay_invoice: { name: pay_invoice, arguments: { invoice_id: "{resource_id}" } }
+
 actor: # optional: how a request shows agent evidence on your service (HGK-Actor)
   declare_headers: { X-Agent: "1" } # a self-declaration (ACT-2 rule 2)
   suspicious_headers: # behaviour signals over your threshold, with raw data audit must not keep (ACT-2, AUD-6)

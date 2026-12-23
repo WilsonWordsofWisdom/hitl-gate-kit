@@ -25,11 +25,14 @@ export class Client {
   readonly base: string;
   readonly cookies = new Map<string, string>();
   private readonly defaults: Record<string, string>;
+  /** True for a client that authenticates with a bearer token, not a signed-in session. */
+  readonly bearer: boolean;
 
   /** `defaults` are headers sent with every request, for example a bearer token. */
   constructor(base: string, defaults: Record<string, string> = {}) {
     this.base = base;
     this.defaults = defaults;
+    this.bearer = /^Bearer /i.test(defaults.authorization ?? "");
   }
 
   async send(path: string, init: Send = {}): Promise<Reply> {

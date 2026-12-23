@@ -646,3 +646,26 @@ The prototype wrote no audit records for what happens to a ticket, so `approver.
 - **AUD-3** (network address as a keyed HMAC that names its key) is still open: the prototype's address hash works but records no key ID. `audit.ip-not-reversible` passes.
 
 **Still skipped (17), with what each needs:** `approver.unusual-characters-blocked` (a `state_change` for a gated action), `approver.disallowed-profile-refused`, `approver.token-cannot-approve` (`tokens.valid_env`), the actor tests (`actor.declare_headers`, `tokens.delegated_env`), `audit.write-failure-blocks` (an inject hook) and `audit.evidence-minimised` (`actor.suspicious_headers`). These are configuration and hooks for the next K4 steps, not failures.
+
+## 2026-12-24: Token tests over MCP (K4 step 3.7)
+
+The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-approve`, `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored`) and `tickets.other-actor-refused` were skipped or not applicable against the prototype, because they sent a bearer token to the gated action's REST path and the prototype's bearer tokens only work at its MCP endpoint (its REST routes use session cookies, and its tokens are issued for the `/mcp` audience). The suite's run against the prototype with the new config: **65 pass, 0 fail**, 8 skipped, 3 not applicable (was 60 pass and 11 skipped).
+
+**Options considered:** (1) mark the tests not applicable, which leaves the real token surface untested; (2) make the prototype accept bearer tokens on its REST routes, which adds attack surface only for the tests; (3) teach the suite to make the same requests as MCP tool calls. The owner chose 3.
+
+**What changed in the suite:**
+
+- **Config:** an optional `mcp` section (`path`, `tools` by gated action name, `ticket_argument`, `status_tool`). `schemas/hgk-config.schema.json`, the loader (a tool for an action that isn't gated is refused), the sample config and the README describe it.
+- **Runner:** a request sent with a bearer client (`tokens.*_env`) goes to `mcp.path` as a stateless `tools/call` when the action has a tool. The tool's structured result is read as the REST reply it stands for: `requires_human_approval` keeps the gated status, `denied`, `rate_limited` and `ticket_invalid` keep 403, 429 and 409, another tool error is 400. A token client reads its ticket's state with the status tool, since the status endpoint answers only the requesting session. A service with no `mcp` section behaves as before (REST), which `examples/broken-service` still passes with every fault switch.
+- **Tests changed:** `actor.unvalidated-act-ignored` builds its forged-JWT client through the context so it takes the same route. No expectation in any test changed.
+
+**Prototype:** `scripts/hgk-tokens.ts` mints the tokens through the real OAuth code flow and prints `export` lines (a second client for the other actor, and a token signed with the service's key for another audience). `hgk.config.yaml` declares `tokens` and `mcp`.
+
+**Choices (for review):**
+
+- **The prototype's actor is the OAuth client,** so "another actor, same user" is a second client for the same account. The config's comment for `other_actor_env` says "same client and user, another actor"; a service whose actor is the client can't produce that, and the second-client token tests the same rule (the ticket is bound to the requester).
+- **`delegated_env` is the ordinary valid token,** because every token the prototype issues carries an `act` claim naming the client.
+- **Only `pay_fee` has an MCP tool in the config.** `recovery_change` and the other actions aren't sent over MCP; the tests that need a token use the first gated action.
+- **The foreign token** is signed with the service's own key but for another audience, so only the audience check can refuse it.
+
+**Still open:** what the suite doesn't cover is a token on the prototype's REST routes (they don't accept one, so that is correct), and the MCP route's own tools beyond the one mapped action.
