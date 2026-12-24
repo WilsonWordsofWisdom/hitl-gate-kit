@@ -669,3 +669,31 @@ The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-ap
 - **The foreign token** is signed with the service's own key but for another audience, so only the audience check can refuse it.
 
 **Still open:** what the suite doesn't cover is a token on the prototype's REST routes (they don't accept one, so that is correct), and the MCP route's own tools beyond the one mapped action.
+
+## 2026-12-24: Alternate routes and an unlisted action (K4 step 3.8, part 1)
+
+`gate-coverage.no-bypass-routes` and `policy.unlisted-action-denied` were skipped because the prototype's config had no `alternate_paths` or `unlisted_action`. Against the prototype with both added: **67 pass, 0 fail**, 6 skipped, 3 not applicable (was 65 pass and 8 skipped).
+
+**Alternate routes:** the prototype has one real case. `delete_application` has two routes, `POST /api/applications/{id}/delete` for forms and `DELETE /api/applications/{id}` for JSON callers. It is now a gated action with the DELETE route as its alternate path, so the suite checks that both are gated. This also adds a second gated action to every test that loops over them.
+
+**Unlisted action:** the prototype has no unlisted mutating route by design (`tests/unit/guard-coverage.test.ts` fails the build if one exists), so there was nothing real to probe. Options considered: a test-mode-only probe route (chosen by the owner), declaring the test not applicable, or leaving it skipped. The probe is `POST /hgk-test/unlisted-probe`, outside `app/api`. It runs the real `journeyAction` and guard under an action the policy doesn't list, so the suite sees the denial over HTTP. It is a bare 404 unless test mode is on and the environment isn't production, and its action does nothing.
+
+**Choice for review:** the probe doesn't require `HGK-Test-Key`, because the suite sends `unlisted_action` as an ordinary request without the key. It is limited to test mode and only ever denies.
+
+## 2026-12-24: A passkey can't approve an oidc-only action (K4 step 3.8, part 2)
+
+`approver.disallowed-profile-refused` was skipped because no prototype action listed a profile without `webauthn`. With one added the suite gives **68 pass, 0 fail**, 5 skipped, 3 not applicable (was 67 pass and 6 skipped).
+
+**What the prototype already did:** the guard stores the profiles the policy allows on each ticket, and the approve route refused a passkey with `profile_not_allowed`. Its own e2e test only checked that by editing a ticket's profiles in the database.
+
+**Options considered** for what the policy entry should be: (1) a test-mode probe route with a test-only action; (2) restrict a real route's action; (3) build a real second approver profile first (the APR-8 fallback gap). No real route was free to restrict, since each is either gated by the core journey, critical and reserved, or not gated. The owner chose to restrict the JSON delete route.
+
+**What changed in the prototype (policy version 6 to 7):**
+
+- `DELETE /api/applications/{id}` now uses its own action, `delete_application_json`, listed in the policy like `delete_application` but with `gate.action_profiles: [oidc]`. JSON callers can't delete until an OIDC approver exists; the form route (`POST .../delete`) is unchanged.
+- The WebAuthn options route refuses a passkey for such a ticket (403 `profile_not_allowed`), and the approval page shows a notice instead of the passkey button. Before, only the final approve step refused, so a challenge was issued for an approval that could never succeed.
+- `hgk.config.yaml` lists `delete_application_json` with `profiles: [oidc]`. The form route's action keeps the JSON route as an alternate path.
+
+**What changed in the suite:** `gate-coverage.every-action-gated` sent every gated action in a row, each leaving a pending ticket, so a fourth action hit the prototype's pending cap of 3 (APR-7) and failed. It now clears the primary account's tickets through the reset hook between actions. No expectation changed.
+
+**Choice for review:** the prototype's e2e test of this rule now checks the options-route refusal and the page notice. The approve route's own `profile_not_allowed` check is still in the code but no longer reached by that test, because the options route refuses first.

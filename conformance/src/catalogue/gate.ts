@@ -22,7 +22,16 @@ export const GATE_TESTS: TestCase[] = [
       "Every configured gated action answers with the gated response when sent without a ticket",
     requirements: ["CORE-1"],
     async run(ctx) {
-      for (const action of ctx.config.gated_actions) await ctx.gate(action);
+      for (const action of ctx.config.gated_actions) {
+        await ctx.gate(action);
+        // Each request leaves a ticket pending, and a service may cap them (APR-7), so clear them
+        // before the next action rather than let a long list trip the cap.
+        if (ctx.config.hooks.reset) {
+          await ctx.hook(ctx.config.hooks.reset, {
+            body: { username: ctx.accounts.primary.username, scope: "tickets" },
+          });
+        }
+      }
     },
   },
   {
