@@ -669,3 +669,13 @@ The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-ap
 - **The foreign token** is signed with the service's own key but for another audience, so only the audience check can refuse it.
 
 **Still open:** what the suite doesn't cover is a token on the prototype's REST routes (they don't accept one, so that is correct), and the MCP route's own tools beyond the one mapped action.
+
+## 2026-12-24: Alternate routes and an unlisted action (K4 step 3.8, part 1)
+
+`gate-coverage.no-bypass-routes` and `policy.unlisted-action-denied` were skipped because the prototype's config had no `alternate_paths` or `unlisted_action`. Against the prototype with both added: **67 pass, 0 fail**, 6 skipped, 3 not applicable (was 65 pass and 8 skipped).
+
+**Alternate routes:** the prototype has one real case. `delete_application` has two routes, `POST /api/applications/{id}/delete` for forms and `DELETE /api/applications/{id}` for JSON callers. It is now a gated action with the DELETE route as its alternate path, so the suite checks that both are gated. This also adds a second gated action to every test that loops over them.
+
+**Unlisted action:** the prototype has no unlisted mutating route by design (`tests/unit/guard-coverage.test.ts` fails the build if one exists), so there was nothing real to probe. Options considered: a test-mode-only probe route (chosen by the owner), declaring the test not applicable, or leaving it skipped. The probe is `POST /hgk-test/unlisted-probe`, outside `app/api`. It runs the real `journeyAction` and guard under an action the policy doesn't list, so the suite sees the denial over HTTP. It is a bare 404 unless test mode is on and the environment isn't production, and its action does nothing.
+
+**Choice for review:** the probe doesn't require `HGK-Test-Key`, because the suite sends `unlisted_action` as an ordinary request without the key. It is limited to test mode and only ever denies.
