@@ -733,3 +733,17 @@ The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-ap
 - **The job has not been run on GitHub.** I could only run its steps in pieces locally, so the first run may need small fixes. In particular, `--ignore-scripts` on the prototype's install is untested.
 - **The ref defaults to `main`,** so a result names the prototype commit it ran against only in the job summary.
 - **Both test accounts share one password,** as in the prototype's own end-to-end tests, because the seed hashes one password for every demo user.
+
+### Follow-up, 2026-12-28: the prototype job always tests the prototype's `main`
+
+CodeQL raised two high alerts on `prototype.yml` ("cache poisoning via execution of untrusted code"): the job ran the prototype's code at a ref chosen through the `prototype_ref` dispatch input. Turning off `setup-node`'s cache and validating the ref didn't clear them. The owner chose to remove the input.
+
+| | Always `main` (chosen) | Keep the input, drop `setup-node` | Dismiss the alerts |
+|---|---|---|---|
+| Removes the untrusted input | Yes | No | No |
+| Likely to clear CodeQL | Expected (a constant ref has no taint source); confirmed only when CodeQL re-runs on the PR | Probably not: the alert names the checkout | Alerts stay on record |
+| Cost | Can't test an unmerged branch from the Actions tab: change `ref:` on a kit branch and dispatch from it | Node version no longer pinned; may fall below the prototype's `>=22` | Owner action; leaves a known high alert |
+
+**Real risk was already low** and stays so: only a maintainer can dispatch, the prototype repository is fixed, the token is read-only and not left in either checkout, the secrets are random per run, and the runner is a throwaway VM. What still runs is the prototype's merged `main`, which goes through pull-request review. The job summary records the commit it ran.
+
+**Kept:** `package-manager-cache: false`, because the job runs another repository's code. **Removed:** the input, the ref check and the "ref asked for" line. The entry above describes the earlier design.
