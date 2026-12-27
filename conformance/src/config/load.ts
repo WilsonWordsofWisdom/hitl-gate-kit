@@ -75,6 +75,7 @@ export interface HgkConfig {
     declare_headers?: Record<string, string>;
     suspicious_headers?: Record<string, string>;
   };
+  csrf?: { header?: string; page: string; meta?: string };
   mcp?: {
     path: string;
     ticket_argument?: string;

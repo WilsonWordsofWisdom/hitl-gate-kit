@@ -11,7 +11,7 @@ import { WebAuthnVirtualDriver } from "../drivers/webauthn-virtual.ts";
 import { REQUIREMENTS, requiredFor, type Level } from "../requirements.ts";
 import { Redactor, recording, type Evidence } from "./evidence.ts";
 import { TestFailure, TestNotApplicable, TestSkipped, makeContext } from "./context.ts";
-import { Client } from "./http.ts";
+import { Client, csrfPolicy } from "./http.ts";
 
 export type Status = "pass" | "fail" | "skip" | "n/a";
 
@@ -83,8 +83,8 @@ export async function runSuite(
 
   // The requesters: one signed-in session per test account.
   const as = {
-    primary: new Client(config.target.base_url),
-    secondary: new Client(config.target.base_url),
+    primary: new Client(config.target.base_url, {}, csrfPolicy(config)),
+    secondary: new Client(config.target.base_url, {}, csrfPolicy(config)),
   };
   for (const name of ["primary", "secondary"] as const) {
     let ok: boolean;

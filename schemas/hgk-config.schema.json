@@ -221,6 +221,28 @@
         }
       }
     },
+    "csrf": {
+      "description": "For a service that requires a CSRF token on cookie-authenticated state-changing requests: where the suite reads it and how it sends it. The suite adds it to the gated-action, alternate-route, unlisted-action and state-change requests it sends as a signed-in session. It never adds it to the approval endpoints, which have their own token and rules (APR-10).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page"],
+      "properties": {
+        "header": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The request header that carries the token. Default X-CSRF-Token."
+        },
+        "page": {
+          "$ref": "#/$defs/path",
+          "description": "A page a signed-in session can fetch that carries the token, for example /."
+        },
+        "meta": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the <meta> tag on that page whose content is the token. Default csrf-token."
+        }
+      }
+    },
     "mcp": {
       "description": "For a service whose bearer tokens work at an MCP endpoint, not on its gated REST routes: how a token client performs each gated action as an MCP tool call. A request sent with a bearer token (tokens.*_env) then goes here, and the tool's result is read as the gate's answer: requires_human_approval is the gated response, ticket_invalid and denied keep their reasons. Calls are stateless JSON-RPC over HTTP (tools/call).",
       "type": "object",

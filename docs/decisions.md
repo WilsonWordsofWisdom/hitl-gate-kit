@@ -697,3 +697,32 @@ The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-ap
 **What changed in the suite:** `gate-coverage.every-action-gated` sent every gated action in a row, each leaving a pending ticket, so a fourth action hit the prototype's pending cap of 3 (APR-7) and failed. It now clears the primary account's tickets through the reset hook between actions. No expectation changed.
 
 **Choice for review:** the prototype's e2e test of this rule now checks the options-route refusal and the page notice. The approve route's own `profile_not_allowed` check is still in the code but no longer reached by that test, because the options route refuses first.
+
+## 2026-12-27: CSRF token setting and the prototype CI job (K4 step 4)
+
+**D2 (CSRF token) is closed.** The prototype requires an `X-CSRF-Token` on cookie-authenticated state-changing requests, with the token in a `csrf-token` meta tag on a signed-in page, and the suite had no way to find it. Until now the run against the prototype needed a throwaway proxy that added the token. A CI job can't rely on that.
+
+**Options considered:** (1) a kit config setting; (2) commit the proxy as a CI helper, which leaves D2 open and ships a prototype-only hack; (3) have the prototype skip CSRF checks for test-mode requests, which weakens its protection. The owner chose 1.
+
+**What changed in the suite:**
+
+- **Config:** an optional `csrf` section (`page`, and `header` and `meta` with the defaults `X-CSRF-Token` and `csrf-token`). `schemas/hgk-config.schema.json`, the sample config and the README describe it.
+- **Client:** a signed-in session client fetches `csrf.page` once per session, reads the `<meta>` tag, and sends the token on state-changing requests. It skips bearer-token clients, requests that already carry the header, and the approval endpoints. Those have their own token and rules (APR-10), and `approver.csrf` checks a request without it. The approval endpoints are taken from `approver.endpoints` (the part of each path before `{`).
+- **Browser:** the virtual-authenticator driver's passkey enrolment and its in-page POSTs (`lab.post`) read the token from the page and send it the same way.
+- **Tests:** `conformance/test/csrf.test.ts`. A service with no `csrf` section behaves as before, and `examples/broken-service` still passes.
+
+**Prototype:** `hgk.config.yaml` declares `csrf` (`page: /`). The suite now runs against it with no proxy: **68 pass, 0 fail**, 5 skipped, 3 not applicable, in about 1.5 minutes. (Run the suite on a Mac under `caffeinate -i`: when the machine sleeps mid-run, tests that wait a few seconds take 17 minutes, sessions go stale and later tests fail for that reason alone.)
+
+**The CI job:** `.github/workflows/prototype.yml`, manual only (owner's choice), with a `prototype_ref` input.
+
+- It checks out the public prototype, starts its own pinned Postgres compose file, builds, migrates and seeds it, starts it in test mode, mints the tokens with `scripts/hgk-tokens.ts`, builds the suite image from this repository and runs it against the prototype's own `hgk.config.yaml`.
+- Every secret is generated for the run with `openssl` and masked. The workflow stores none, and a final step fails the job if one appears in the reports.
+- The ref input goes through the environment, not into the script text. Actions are pinned to commit SHAs. The prototype is installed with `npm ci --ignore-scripts`.
+- The job fails if any test fails. It doesn't use `--require-level 2` yet, because the suite still skips tests the prototype can't run; switch it once the `state_change` tests do.
+- The reports are kept as an artifact for 14 days, and the job summary shows the prototype's commit and the counts.
+
+**Choices for review:**
+
+- **The job has not been run on GitHub.** I could only run its steps in pieces locally, so the first run may need small fixes. In particular, `--ignore-scripts` on the prototype's install is untested.
+- **The ref defaults to `main`,** so a result names the prototype commit it ran against only in the job summary.
+- **Both test accounts share one password,** as in the prototype's own end-to-end tests, because the seed hashes one password for every demo user.

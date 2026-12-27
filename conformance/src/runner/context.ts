@@ -5,7 +5,7 @@ import { request as httpsRequest } from "node:https";
 import type { GatedAction, HgkConfig, RequestSpec } from "../config/load.ts";
 import type { AccountCredentials, Driver } from "../drivers/driver.ts";
 import { record } from "./evidence.ts";
-import { Client, USER_AGENT, type Reply, type Send } from "./http.ts";
+import { Client, USER_AGENT, csrfPolicy, type Reply, type Send } from "./http.ts";
 import { argumentsFor, callTool } from "./mcp.ts";
 
 export class TestFailure extends Error {}
@@ -169,7 +169,7 @@ export function makeContext(
       fail("The ticket wasn't approved in time");
     },
     async newSession(account = accounts.primary) {
-      const c = new Client(config.target.base_url);
+      const c = new Client(config.target.base_url, {}, csrfPolicy(config));
       const ok = await c.signIn(config.sign_in.path, {
         [config.sign_in.username_field]: account.username,
         [config.sign_in.password_field]: account.password,
@@ -190,10 +190,11 @@ export function makeContext(
         fail(`The audit export gave ${r.status}`);
       return r.json?.records as AuditRecord[];
     },
-    raw(p, method, headers, body) {
+    async raw(p, method, headers, body) {
       const url = new URL(p, config.target.base_url);
       const send = url.protocol === "https:" ? httpsRequest : httpRequest;
       const cookie = [...as.primary.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+      const csrf = await as.primary.csrfHeader(url, method);
       // Like a browser, send the page's own origin on a state-changing request (the Host header
       // a test forges is the test's point; the Origin stays the target's).
       const origin = method !== "GET" && method !== "HEAD" ? { origin: url.origin } : {};
@@ -202,6 +203,7 @@ export function makeContext(
         "user-agent": USER_AGENT,
         "content-type": "application/json",
         ...origin,
+        ...csrf,
         ...headers,
       };
       const start = Date.now();

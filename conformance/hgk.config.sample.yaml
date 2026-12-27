@@ -56,6 +56,11 @@ tokens: # optional: bearer tokens for API and MCP clients, each in an environmen
   delegated_env: HGK_TOKEN_DELEGATED # RFC 8693 delegated token, one actor
   other_actor_env: HGK_TOKEN_OTHER_ACTOR # same client and user, another actor
 
+csrf: # optional: if signed-in sessions must send a CSRF token on state-changing requests
+  header: X-CSRF-Token # the request header that carries it (default)
+  page: / # a page a signed-in session can fetch that carries the token
+  meta: csrf-token # the <meta name="..."> tag on that page whose content is the token (default)
+
 mcp: # optional: if your bearer tokens work at an MCP endpoint, not on the REST routes above
   path: /mcp
   ticket_argument: hitl_ticket_id # the tool argument that carries an approved ticket (default)
