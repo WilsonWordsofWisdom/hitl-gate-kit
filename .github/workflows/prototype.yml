@@ -34,6 +34,14 @@ jobs:
     env:
       APP_PORT: "3000"
     steps:
+      - name: Check the ref is a plain branch, tag or commit name
+        env:
+          PROTOTYPE_REF: ${{ inputs.prototype_ref }}
+        run: |
+          if ! [[ "$PROTOTYPE_REF" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || [[ "$PROTOTYPE_REF" == *..* ]]; then
+            echo "prototype_ref must be a branch, tag or commit name"; exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,6 +54,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          # This job runs the prototype's code at a ref chosen at dispatch, so it must never
+          # write a cache that a trusted run could later read (cache poisoning).
+          package-manager-cache: false
 
       - name: Record what is being tested
         env:
