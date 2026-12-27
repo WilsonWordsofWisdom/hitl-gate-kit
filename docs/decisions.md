@@ -469,36 +469,43 @@ The suite was run against the prototype's `main` at `8baf07b` (K4-1 merged), bef
 
 ### The work list: 18 failures, by planned fix group
 
-**3.1 Gate, tickets and responses**
+**3.1 Gate, tickets and responses:**
+
 - `tickets.hash-covers-method-route-query` (CORE-5): a ticket approved for a request with a query string was redeemed without it.
 - `tickets.duplicate-keys-refused`, `tickets.non-canonical-refused` (CORE-5): a body with duplicate member names, or `1e999`, was accepted and gated, not refused. **To investigate first:** the RFC 8785 refusals were merged (prototype PR #19), so the refusal may happen on a later step than the suite expects.
 - `responses.gated-shape` (CORE-12): `resume.retry_with_header` isn't `HITL-Ticket` (D5).
 - `responses.outcomes-shape` (CORE-12): an unknown ticket gave 409, not 404.
 - `responses.configured-origins` (CORE-13): the gated response has no `continue_url`.
 
-**3.2 Policy**
+**3.2 Policy:**
+
 - `policy.export-valid`, `policy.reserved-actions-critical` (POL-1): no `approver_credential_add`, `approver_credential_remove` or `recovery_change` actions; `critical` is not in the kit's shape; `gate.profiles` is missing and its other fields differ.
 - `approver.policy-version-recorded` (APR-11): there is no `ticket_created` record to hold the policy version (also needs 3.6).
 
-**3.3 Approver**
+**3.3 Approver:**
+
 - `approver.summary-from-ticket` (APR-4): the approval page shows a value taken from its URL.
 - `approver.page-headers` (APR-10): `Referrer-Policy` isn't `no-referrer`.
 - `approver.wrong-account-hidden` (APR-10): another account gets 200 for the ticket's page.
 - `approver.pending-cap` (APR-7): six tickets were pending for one account; the cap is at most 5.
 
-**3.4 Passkeys**
+**3.4 Passkeys:**
+
 - `approver.attestation` (APR-8): a passkey with no attestation approved a critical action.
 
-**3.5 Limits**
+**3.5 Limits:**
+
 - `limits.ticket-creation-rate`, `limits.approval-attempt-rate` (CORE-15): 11 requests in a minute were all accepted; the prototype has no per-minute limit for either (the config declares 10).
 - `limits.failed-approval-attempts` (CORE-19): after 5 failed attempts the ticket is still pending, not rejected for `too_many_attempts`.
 
-**3.6 Audit**
+**3.6 Audit:**
+
 - `audit.records-complete` (AUD-1): the audit export has no `ticket_created`, `ticket_superseded`, `ticket_approved`, `redemption`, `ticket_consumed`, `decline` or `approval_attempt` records (the prototype's log only records decisions).
 
 ### Not yet tested: 22 skipped, 5 not applicable
 
 Level 1 shows 4 requirements "not passed yet" and Level 2 shows 9, because of skips. Most skips are config the prototype's file leaves out, so closing them is config work for step 3, not a prototype fix:
+
 - `tokens` (CORE-10, APR-12, ACT-4) and `actor` headers (ACT-2, ACT-3, APR-6, AUD-6): need a way to get tokens and declare an agent. Step 3.6.
 - `state_change` (CORE-11, CORE-14, APR-10 unusual characters), `alternate_paths` (CORE-1) and `unlisted_action` (CORE-2): need the prototype's own request shapes.
 - `inject` (CORE-3, AUD-5): the prototype has no failure-injection hook. Not built.
