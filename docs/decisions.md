@@ -469,36 +469,43 @@ The suite was run against the prototype's `main` at `8baf07b` (K4-1 merged), bef
 
 ### The work list: 18 failures, by planned fix group
 
-**3.1 Gate, tickets and responses**
+**3.1 Gate, tickets and responses:**
+
 - `tickets.hash-covers-method-route-query` (CORE-5): a ticket approved for a request with a query string was redeemed without it.
 - `tickets.duplicate-keys-refused`, `tickets.non-canonical-refused` (CORE-5): a body with duplicate member names, or `1e999`, was accepted and gated, not refused. **To investigate first:** the RFC 8785 refusals were merged (prototype PR #19), so the refusal may happen on a later step than the suite expects.
 - `responses.gated-shape` (CORE-12): `resume.retry_with_header` isn't `HITL-Ticket` (D5).
 - `responses.outcomes-shape` (CORE-12): an unknown ticket gave 409, not 404.
 - `responses.configured-origins` (CORE-13): the gated response has no `continue_url`.
 
-**3.2 Policy**
+**3.2 Policy:**
+
 - `policy.export-valid`, `policy.reserved-actions-critical` (POL-1): no `approver_credential_add`, `approver_credential_remove` or `recovery_change` actions; `critical` is not in the kit's shape; `gate.profiles` is missing and its other fields differ.
 - `approver.policy-version-recorded` (APR-11): there is no `ticket_created` record to hold the policy version (also needs 3.6).
 
-**3.3 Approver**
+**3.3 Approver:**
+
 - `approver.summary-from-ticket` (APR-4): the approval page shows a value taken from its URL.
 - `approver.page-headers` (APR-10): `Referrer-Policy` isn't `no-referrer`.
 - `approver.wrong-account-hidden` (APR-10): another account gets 200 for the ticket's page.
 - `approver.pending-cap` (APR-7): six tickets were pending for one account; the cap is at most 5.
 
-**3.4 Passkeys**
+**3.4 Passkeys:**
+
 - `approver.attestation` (APR-8): a passkey with no attestation approved a critical action.
 
-**3.5 Limits**
+**3.5 Limits:**
+
 - `limits.ticket-creation-rate`, `limits.approval-attempt-rate` (CORE-15): 11 requests in a minute were all accepted; the prototype has no per-minute limit for either (the config declares 10).
 - `limits.failed-approval-attempts` (CORE-19): after 5 failed attempts the ticket is still pending, not rejected for `too_many_attempts`.
 
-**3.6 Audit**
+**3.6 Audit:**
+
 - `audit.records-complete` (AUD-1): the audit export has no `ticket_created`, `ticket_superseded`, `ticket_approved`, `redemption`, `ticket_consumed`, `decline` or `approval_attempt` records (the prototype's log only records decisions).
 
 ### Not yet tested: 22 skipped, 5 not applicable
 
 Level 1 shows 4 requirements "not passed yet" and Level 2 shows 9, because of skips. Most skips are config the prototype's file leaves out, so closing them is config work for step 3, not a prototype fix:
+
 - `tokens` (CORE-10, APR-12, ACT-4) and `actor` headers (ACT-2, ACT-3, APR-6, AUD-6): need a way to get tokens and declare an agent. Step 3.6.
 - `state_change` (CORE-11, CORE-14, APR-10 unusual characters), `alternate_paths` (CORE-1) and `unlisted_action` (CORE-2): need the prototype's own request shapes.
 - `inject` (CORE-3, AUD-5): the prototype has no failure-injection hook. Not built.
@@ -697,3 +704,46 @@ The four token tests (`tickets.foreign-token-refused`, `approver.token-cannot-ap
 **What changed in the suite:** `gate-coverage.every-action-gated` sent every gated action in a row, each leaving a pending ticket, so a fourth action hit the prototype's pending cap of 3 (APR-7) and failed. It now clears the primary account's tickets through the reset hook between actions. No expectation changed.
 
 **Choice for review:** the prototype's e2e test of this rule now checks the options-route refusal and the page notice. The approve route's own `profile_not_allowed` check is still in the code but no longer reached by that test, because the options route refuses first.
+
+## 2026-12-27: CSRF token setting and the prototype CI job (K4 step 4)
+
+**D2 (CSRF token) is closed.** The prototype requires an `X-CSRF-Token` on cookie-authenticated state-changing requests, with the token in a `csrf-token` meta tag on a signed-in page, and the suite had no way to find it. Until now the run against the prototype needed a throwaway proxy that added the token. A CI job can't rely on that.
+
+**Options considered:** (1) a kit config setting; (2) commit the proxy as a CI helper, which leaves D2 open and ships a prototype-only hack; (3) have the prototype skip CSRF checks for test-mode requests, which weakens its protection. The owner chose 1.
+
+**What changed in the suite:**
+
+- **Config:** an optional `csrf` section (`page`, and `header` and `meta` with the defaults `X-CSRF-Token` and `csrf-token`). `schemas/hgk-config.schema.json`, the sample config and the README describe it.
+- **Client:** a signed-in session client fetches `csrf.page` once per session, reads the `<meta>` tag, and sends the token on state-changing requests. It skips bearer-token clients, requests that already carry the header, and the approval endpoints. Those have their own token and rules (APR-10), and `approver.csrf` checks a request without it. The approval endpoints are taken from `approver.endpoints` (the part of each path before `{`).
+- **Browser:** the virtual-authenticator driver's passkey enrolment and its in-page POSTs (`lab.post`) read the token from the page and send it the same way.
+- **Tests:** `conformance/test/csrf.test.ts`. A service with no `csrf` section behaves as before, and `examples/broken-service` still passes.
+
+**Prototype:** `hgk.config.yaml` declares `csrf` (`page: /`). The suite now runs against it with no proxy: **68 pass, 0 fail**, 5 skipped, 3 not applicable, in about 1.5 minutes. (Run the suite on a Mac under `caffeinate -i`: when the machine sleeps mid-run, tests that wait a few seconds take 17 minutes, sessions go stale and later tests fail for that reason alone.)
+
+**The CI job:** `.github/workflows/prototype.yml`, manual only (owner's choice), with a `prototype_ref` input.
+
+- It checks out the public prototype, starts its own pinned Postgres compose file, builds, migrates and seeds it, starts it in test mode, mints the tokens with `scripts/hgk-tokens.ts`, builds the suite image from this repository and runs it against the prototype's own `hgk.config.yaml`.
+- Every secret is generated for the run with `openssl` and masked. The workflow stores none, and a final step fails the job if one appears in the reports.
+- The ref input goes through the environment, not into the script text. Actions are pinned to commit SHAs. The prototype is installed with `npm ci --ignore-scripts`.
+- The job fails if any test fails. It doesn't use `--require-level 2` yet, because the suite still skips tests the prototype can't run; switch it once the `state_change` tests do.
+- The reports are kept as an artifact for 14 days, and the job summary shows the prototype's commit and the counts.
+
+**Choices for review:**
+
+- **The job has not been run on GitHub.** I could only run its steps in pieces locally, so the first run may need small fixes. In particular, `--ignore-scripts` on the prototype's install is untested.
+- **The ref defaults to `main`,** so a result names the prototype commit it ran against only in the job summary.
+- **Both test accounts share one password,** as in the prototype's own end-to-end tests, because the seed hashes one password for every demo user.
+
+### Follow-up, 2026-12-28: the prototype job always tests the prototype's `main`
+
+CodeQL raised two high alerts on `prototype.yml` ("cache poisoning via execution of untrusted code"): the job ran the prototype's code at a ref chosen through the `prototype_ref` dispatch input. Turning off `setup-node`'s cache and validating the ref didn't clear them. The owner chose to remove the input.
+
+| | Always `main` (chosen) | Keep the input, drop `setup-node` | Dismiss the alerts |
+|---|---|---|---|
+| Removes the untrusted input | Yes | No | No |
+| Likely to clear CodeQL | Expected (a constant ref has no taint source); confirmed only when CodeQL re-runs on the PR | Probably not: the alert names the checkout | Alerts stay on record |
+| Cost | Can't test an unmerged branch from the Actions tab: change `ref:` on a kit branch and dispatch from it | Node version no longer pinned; may fall below the prototype's `>=22` | Owner action; leaves a known high alert |
+
+**Real risk was already low** and stays so: only a maintainer can dispatch, the prototype repository is fixed, the token is read-only and not left in either checkout, the secrets are random per run, and the runner is a throwaway VM. What still runs is the prototype's merged `main`, which goes through pull-request review. The job summary records the commit it ran.
+
+**Kept:** `package-manager-cache: false`, because the job runs another repository's code. **Removed:** the input, the ref check and the "ref asked for" line. The entry above describes the earlier design.

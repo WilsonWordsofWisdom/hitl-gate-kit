@@ -21,17 +21,28 @@ export interface Send {
  *  requests the suite sends with `http.request` would otherwise carry none). */
 export const USER_AGENT = "hgk-conformance";
 
+/** The CSRF setting a session client applies (config: csrf), and the paths it leaves alone. */
+export interface CsrfPolicy {
+  header: string;
+  page: string;
+  meta: string;
+  /** Path prefixes of the approval endpoints: they have their own token and rules (APR-10). */
+  skip: string[];
+}
+
 export class Client {
   readonly base: string;
   readonly cookies = new Map<string, string>();
   private readonly defaults: Record<string, string>;
+  private readonly csrf: CsrfPolicy | undefined;
   /** True for a client that authenticates with a bearer token, not a signed-in session. */
   readonly bearer: boolean;
 
   /** `defaults` are headers sent with every request, for example a bearer token. */
-  constructor(base: string, defaults: Record<string, string> = {}) {
+  constructor(base: string, defaults: Record<string, string> = {}, csrf?: CsrfPolicy) {
     this.base = base;
     this.defaults = defaults;
+    this.csrf = csrf;
     this.bearer = /^Bearer /i.test(defaults.authorization ?? "");
   }
 
@@ -45,6 +56,7 @@ export class Client {
     const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     const url = new URL(path, this.base);
     const method = init.method ?? (body === undefined ? "GET" : "POST");
+    const csrf = await this.csrfHeader(url, method, init.headers);
     const headers = {
       "user-agent": USER_AGENT,
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
@@ -53,6 +65,7 @@ export class Client {
       ...(method !== "GET" && method !== "HEAD" ? { origin: new URL(this.base).origin } : {}),
       ...(cookie ? { cookie } : {}),
       ...this.defaults,
+      ...csrf,
       ...init.headers,
     };
     const start = Date.now();
@@ -112,6 +125,35 @@ export class Client {
     return res.status < 400 && this.cookies.size > before;
   }
 
+  private readonly csrfTokens = new Map<string, string>();
+
+  /** The token header for a state-changing request from a signed-in session, if the service
+   *  needs one and the request neither carries it already nor goes to an approval endpoint. */
+  async csrfHeader(
+    url: URL,
+    method: string,
+    sent: Record<string, string> = {},
+  ): Promise<Record<string, string>> {
+    const c = this.csrf;
+    if (!c || this.bearer || method === "GET" || method === "HEAD" || this.cookies.size === 0)
+      return {};
+    if (c.skip.some((p) => url.pathname.startsWith(p))) return {};
+    if (Object.keys(sent).some((h) => h.toLowerCase() === c.header.toLowerCase())) return {};
+    const token = await this.csrfToken(c.page, c.meta);
+    return token ? { [c.header]: token } : {};
+  }
+
+  /** The CSRF token for this session: read from the configured page's <meta> tag, and kept for
+   *  as long as the session's cookies are unchanged. Null if the page has no such tag. */
+  async csrfToken(page: string, meta: string): Promise<string | null> {
+    const key = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    const known = this.csrfTokens.get(key);
+    if (known) return known;
+    const token = csrfFromHtml((await this.send(page)).text, meta);
+    if (token) this.csrfTokens.set(key, token);
+    return token;
+  }
+
   private keepCookies(headers: Headers) {
     for (const line of headers.getSetCookie()) {
       const [pair] = line.split(";");
@@ -119,4 +161,35 @@ export class Client {
       if (pair && eq > 0) this.cookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
     }
   }
+}
+
+/** The content of the <meta name="..."> tag, whichever order its attributes are in. */
+export function csrfFromHtml(html: string, name: string): string | null {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const attr = (n: string) =>
+      new RegExp(`\\b${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
+        .exec(tag)
+        ?.slice(1)
+        .find(Boolean) ?? null;
+    if (attr("name") === name) return attr("content");
+  }
+  return null;
+}
+
+/** The policy for a config's session clients, or undefined when the service needs no token. */
+export function csrfPolicy(config: {
+  csrf?: { header?: string; page: string; meta?: string };
+  approver: { endpoints?: { options?: string; approve?: string; decline?: string } };
+}): CsrfPolicy | undefined {
+  const c = config.csrf;
+  if (!c) return undefined;
+  const skip = Object.values(config.approver.endpoints ?? {})
+    .map((p) => p.split("{")[0] ?? "")
+    .filter((p) => p.length > 1);
+  return {
+    header: c.header ?? "X-CSRF-Token",
+    page: c.page,
+    meta: c.meta ?? "csrf-token",
+    skip: [...new Set(skip)],
+  };
 }

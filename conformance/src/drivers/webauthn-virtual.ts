@@ -11,7 +11,7 @@ import {
   type Page,
 } from "playwright";
 import type { HgkConfig } from "../config/load.ts";
-import { Client } from "../runner/http.ts";
+import { Client, csrfPolicy } from "../runner/http.ts";
 import {
   DriverError,
   approverDefaults,
@@ -82,10 +82,12 @@ export class WebAuthnVirtualDriver implements Driver {
 
   async enrol(account: AccountCredentials, enrolmentCode: string): Promise<void> {
     const { page } = await this.seat(account);
-    await page.goto(new URL("/", this.config.target.base_url).toString());
+    const csrf = this.config.csrf;
+    // The page that carries the CSRF token, if the service needs one (config: csrf).
+    await page.goto(new URL(csrf?.page ?? "/", this.config.target.base_url).toString());
     // Runs in the page, on the service's origin: the browser's own WebAuthn does the work.
     const result = await page.evaluate(
-      async ({ optionsPath, verifyPath, code }) => {
+      async ({ optionsPath, verifyPath, code, csrfHeader, csrfMeta }) => {
         const b64 = (b: ArrayBuffer) =>
           btoa(String.fromCharCode(...new Uint8Array(b)))
             .replace(/\+/g, "-")
@@ -93,10 +95,16 @@ export class WebAuthnVirtualDriver implements Driver {
             .replace(/=+$/, "");
         const unb64 = (s: string) =>
           Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        const token = csrfMeta
+          ? document.querySelector(`meta[name="${csrfMeta}"]`)?.getAttribute("content")
+          : null;
         const post = (path: string, body: unknown) =>
           fetch(path, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: {
+              "content-type": "application/json",
+              ...(csrfHeader && token ? { [csrfHeader]: token } : {}),
+            },
             body: JSON.stringify(body),
           });
         const o = await post(optionsPath, { enrolment_code: code });
@@ -140,6 +148,8 @@ export class WebAuthnVirtualDriver implements Driver {
         optionsPath: this.d.registerOptions,
         verifyPath: this.d.registerVerify,
         code: enrolmentCode,
+        csrfHeader: csrf ? (csrf.header ?? "X-CSRF-Token") : null,
+        csrfMeta: csrf ? (csrf.meta ?? "csrf-token") : null,
       },
     );
     if (result !== "ok") {
@@ -217,11 +227,28 @@ export class WebAuthnVirtualDriver implements Driver {
     },
     post: async (account, path, body, headers = {}) => {
       const page = await this.onOrigin(account);
+      // The service's CSRF token (config: csrf), except on the approval endpoints, which have
+      // their own token and rules (APR-10).
+      const csrf = csrfPolicy(this.config);
+      const wanted = csrf && !csrf.skip.some((p) => path.startsWith(p)) ? csrf : null;
       return page.evaluate(
-        async ({ path, body, headers }) => {
+        async ({ path, body, headers, wanted }) => {
+          const token = wanted
+            ? new DOMParser()
+                .parseFromString(await (await fetch(wanted.page)).text(), "text/html")
+                .querySelector(`meta[name="${wanted.meta}"]`)
+                ?.getAttribute("content")
+            : null;
+          const has = (n: string) => Object.keys(headers).some((h) => h.toLowerCase() === n);
           const r = await fetch(path, {
             method: "POST",
-            headers: { "content-type": "application/json", ...headers },
+            headers: {
+              "content-type": "application/json",
+              ...(wanted && token && !has(wanted.header.toLowerCase())
+                ? { [wanted.header]: token }
+                : {}),
+              ...headers,
+            },
             body: JSON.stringify(body),
           });
           const text = await r.text();
@@ -234,7 +261,12 @@ export class WebAuthnVirtualDriver implements Driver {
           const reply: LabReply = { status: r.status, json };
           return reply;
         },
-        { path, body, headers },
+        {
+          path,
+          body,
+          headers,
+          wanted: wanted && { page: wanted.page, meta: wanted.meta, header: wanted.header },
+        },
       );
     },
     assert: async (account, options, o = {}) => {

@@ -1,0 +1,202 @@
+# Runs the conformance suite image against the prototype (implementation plan K4 step 4).
+# Manual only: it builds another repository and takes several minutes, so it never runs on a
+# pull request. Security-critical file: changes need the maintainer's review (CODEOWNERS).
+# Third-party actions are pinned to full commit SHAs; Dependabot proposes updates.
+#
+# It starts the prototype in test mode with a throwaway Postgres and throwaway secrets made
+# for this run, then runs the suite from the image built here (the image is never pushed:
+# publishing is a human-gated release step, K6). The job fails if any test fails. It doesn't
+# yet require Level 2, because the suite still skips tests the prototype can't run
+# (docs/decisions.md, K4 step 3.8).
+name: Prototype
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    name: Suite against the prototype
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      APP_PORT: "3000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: WilsonWordsofWisdom/systemsideHITL
+          # Always the prototype's main: no dispatch input chooses what code this job runs.
+          # To try another ref, change this line on a kit branch and dispatch from that branch.
+          ref: main
+          path: prototype
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # This job runs another repository's code, so it must never write a cache that a
+          # trusted run could later read (cache poisoning).
+          package-manager-cache: false
+
+      - name: Record what is being tested
+        env:
+          # Through the environment, never spliced into the script (script injection).
+          KIT_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "### Prototype under test"
+            echo "- Commit: \`$(git -C prototype rev-parse HEAD)\`"
+            echo "- Kit commit: \`$KIT_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Make this run's secrets
+        # Random values that exist only for this run: nothing is stored or committed, and each
+        # is masked in the logs. The database password is the prototype's own throwaway one.
+        run: |
+          secret() { openssl rand -base64 24 | tr -d '/+=\n'; }
+          for name in HGK_PRIMARY_PASSWORD HGK_TEST_KEY SESSION_SECRET ADMIN_SECRET; do
+            value="$(secret)$(secret)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          echo "HGK_PRIMARY_USERNAME=demo@demogov.test" >> "$GITHUB_ENV"
+          echo "HGK_SECONDARY_USERNAME=second@demogov.test" >> "$GITHUB_ENV"
+
+      - name: Start Postgres (the prototype's own pinned compose file)
+        working-directory: prototype
+        run: docker compose -f docker-compose.e2e.yml up -d --wait
+
+      - name: Install the prototype (lockfile only; install scripts off)
+        working-directory: prototype
+        run: npm ci --ignore-scripts
+
+      - name: Build, migrate and seed
+        working-directory: prototype
+        env:
+          DATABASE_URL: postgres://hitl_e2e:hitl_e2e_local@127.0.0.1:54329/hitl_e2e
+          APP_ORIGIN: http://localhost:3000
+          RP_ID: localhost
+          HITL_MODE: enforce
+          AGENT_HINTS: "off"
+          SELF_DECLARE_UI: "on"
+          PASSKEY_ENROLMENT: open
+          HGK_TEST_MODE: "1"
+        run: |
+          export DIRECT_DATABASE_URL="$DATABASE_URL" DB_POOL_MAX=3
+          # Both test accounts share a password, as in the prototype's own end-to-end tests.
+          export DEMO_USER_PASSWORD="$HGK_PRIMARY_PASSWORD"
+          npm run build
+          npx drizzle-kit migrate
+          npm run db:seed
+
+      - name: Start the prototype in test mode
+        working-directory: prototype
+        env:
+          DATABASE_URL: postgres://hitl_e2e:hitl_e2e_local@127.0.0.1:54329/hitl_e2e
+          APP_ORIGIN: http://localhost:3000
+          RP_ID: localhost
+          HITL_MODE: enforce
+          AGENT_HINTS: "off"
+          SELF_DECLARE_UI: "on"
+          PASSKEY_ENROLMENT: open
+          HGK_TEST_MODE: "1"
+          # Matches ticket_lifetime_seconds in the prototype's hgk.config.yaml.
+          TICKET_TTL_SECONDS: "20"
+        run: |
+          export DIRECT_DATABASE_URL="$DATABASE_URL" DB_POOL_MAX=3
+          nohup npx next start -p "$APP_PORT" > "$RUNNER_TEMP/prototype.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null "http://localhost:$APP_PORT/login" && exit 0
+            sleep 1
+          done
+          echo "The prototype didn't start:"; cat "$RUNNER_TEMP/prototype.log"; exit 1
+
+      - name: Mint the bearer tokens the token tests read
+        working-directory: prototype
+        env:
+          DATABASE_URL: postgres://hitl_e2e:hitl_e2e_local@127.0.0.1:54329/hitl_e2e
+          APP_ORIGIN: http://localhost:3000
+        run: |
+          export DIRECT_DATABASE_URL="$DATABASE_URL"
+          umask 077
+          npx tsx scripts/hgk-tokens.ts > "$RUNNER_TEMP/tokens.sh"
+          # Mask each token, then hand them to the next step.
+          while IFS= read -r line; do
+            value="${line#*=}"; value="${value//\"/}"; value="${value//\'/}"
+            echo "::add-mask::$value"
+          done < "$RUNNER_TEMP/tokens.sh"
+          sed -e 's/^export //' -e "s/='\(.*\)'$/=\1/" -e 's/="\(.*\)"$/=\1/' "$RUNNER_TEMP/tokens.sh" >> "$GITHUB_ENV"
+
+      - name: Build the suite image
+        run: docker build -f conformance/Dockerfile -t hgk-conformance:prototype .
+
+      - name: Run the suite against the prototype
+        run: |
+          reports="$RUNNER_TEMP/reports"
+          mkdir -p "$reports"; chmod 0777 "$reports" # the image runs as its own user
+          umask 077
+          cat > "$RUNNER_TEMP/hgk.env" <<EOF
+          HGK_PRIMARY_USERNAME=$HGK_PRIMARY_USERNAME
+          HGK_PRIMARY_PASSWORD=$HGK_PRIMARY_PASSWORD
+          HGK_SECONDARY_USERNAME=$HGK_SECONDARY_USERNAME
+          HGK_SECONDARY_PASSWORD=$HGK_PRIMARY_PASSWORD
+          HGK_TEST_KEY=$HGK_TEST_KEY
+          HGK_TOKEN_VALID=$HGK_TOKEN_VALID
+          HGK_TOKEN_FOREIGN=$HGK_TOKEN_FOREIGN
+          HGK_TOKEN_OTHER_ACTOR=$HGK_TOKEN_OTHER_ACTOR
+          EOF
+          chmod 0644 "$RUNNER_TEMP/hgk.env" # docker reads it as the caller
+          # Without --require-level, the exit code is non-zero only if a test failed.
+          docker run --rm --network host \
+            -v "$PWD/prototype/hgk.config.yaml:/config/hgk.config.yaml:ro" \
+            -v "$reports:/reports" \
+            --env-file "$RUNNER_TEMP/hgk.env" \
+            hgk-conformance:prototype run --report-dir /reports
+          rm -f "$RUNNER_TEMP/hgk.env"
+
+      - name: Summarise the result
+        if: always()
+        run: |
+          file="$RUNNER_TEMP/reports/hgk-results.json"
+          [ -s "$file" ] || { echo "No report was written." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).result;
+            const n = (s) => r.tests.filter((t) => t.status === s).length;
+            const failed = r.tests.filter((t) => t.status === "fail");
+            console.log("### Suite result\n");
+            console.log(`${n("pass")} pass, ${n("fail")} fail, ${n("skip")} skipped, ${n("n/a")} not applicable\n`);
+            for (const t of failed) console.log(`- \`${t.id}\`: ${t.reason ?? ""}`);
+          ' "$file" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No secret of this run is in the reports
+        if: always()
+        run: |
+          [ -d "$RUNNER_TEMP/reports" ] || exit 0
+          for v in "$HGK_PRIMARY_PASSWORD" "$HGK_TEST_KEY" "$HGK_TOKEN_VALID"; do
+            [ -n "$v" ] || continue
+            if grep -rqF -- "$v" "$RUNNER_TEMP/reports"; then
+              echo "A secret of this run is in the reports"; exit 1
+            fi
+          done
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prototype-suite-reports
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Stop Postgres
+        if: always()
+        working-directory: prototype
+        run: docker compose -f docker-compose.e2e.yml down
