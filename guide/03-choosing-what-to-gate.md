@@ -2,7 +2,7 @@
 
 **Status:** Draft · **Version:** 1.0.0
 
-This chapter helps a system owner decide which actions in their service need a person's approval, and write that decision down as a policy. It ends with a worksheet you can copy. The result is a list of gated actions with a reason for each, which later chapters build on. The overview is in [chapter 1](01-overview.md), and why the choice matters is in [chapter 2](02-threat-model.md).
+This chapter helps a system owner decide which actions in their service need a person's approval, and write that decision down as a policy. It ends with a worksheet you can copy. The result is a list of gated actions with a reason for each, which later chapters build on. 
 
 ## The rule of thumb
 
@@ -91,15 +91,13 @@ Every approval costs the person some attention. If they are asked to approve a d
 
 ### Step 6: Write the result down
 
-Record, for each action: its name, the answers to the five questions, whether it is critical, the decision for each class, and the reason in one sentence. The reasons are what you show an assessor or a new colleague, and what you check when the product changes.
+Record, for each action: its name, the answers to the five questions, whether it is critical, the decision for each class, and the reason in one sentence. The reasons are what you show an assessor or a new colleague, and what you check when the product changes. Use the [worksheet template](templates/gating-worksheet.md) for this.
 
 ## Worksheet template
 
-Copy this table. One row per state-changing action.
+The steps above are laid out as a fill-in form in [templates/gating-worksheet.md](templates/gating-worksheet.md). Copy that file into your own repository, for example `docs/hgk-gating-worksheet.md`, and fill it in. It has a table for read-only actions, a table for state-changing actions with the five questions, a table for the decision per class, and a final checklist. The three reserved actions are already filled in.
 
-| Action | Routes (web / API / other) | Q1 Undoable? | Q2 Money or legal? | Q3 Sent out? | Q4 Credentials? | Q5 Upsetting? | Gate? | Critical? | human | declared_agent | suspected_agent | unknown | Reason |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | | | | | |
+Keep the completed worksheet with your service and update it whenever you add or change an action. The policy file your gate loads at start-up is then written from it (the format is in [HGK-Policy](../spec/HGK-Policy.md), section 1.3). Where the policy file lives depends on your service, because the kit doesn't prescribe a location.
 
 ## Worked example
 
