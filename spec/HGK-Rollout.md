@@ -1,6 +1,6 @@
 # HGK-Rollout: from observing to enforcing
 
-**Status:** Informative · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Informative · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Rollout describes how a service turns the gate on without surprising its users. It is **informative**: it has no requirements of its own. The only normative rule for rollout is HGK-Core CORE-16, which bounds observe mode. The implementation guide expands each stage.
 

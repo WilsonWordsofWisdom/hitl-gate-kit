@@ -1,6 +1,6 @@
 # HGK schemas
 
-**Status:** Draft · **Version:** 0.1.0-draft
+**Status:** Draft · **Version:** 1.0.0-draft
 
 Machine-readable contracts for the [HGK specification](../spec/index.md): JSON Schemas (draft 2020-12) and an OpenAPI 3.1 description.
 
@@ -42,4 +42,4 @@ It needs [check-jsonschema](https://github.com/python-jsonschema/check-jsonschem
 
 ## Not yet settled
 
-- **`$id`:** the schemas refer to each other by relative file name and have no `$id` yet. Stable `$id` URLs are added when v0.1 is released (K6).
+- **`$id`:** the schemas refer to each other by relative file name and have no `$id` yet. Stable `$id` URLs are added when v1.0 is released (K6).

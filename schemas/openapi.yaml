@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HITL Gate Kit (HGK) endpoints
-  version: 0.1.0-draft
+  version: 1.0.0-draft
   summary: The responses agents see from a gated action, the ticket status endpoint, and the approval endpoints.
   description: |
     Describes the HTTP contract in spec/HGK-Core.md section 5 and spec/HGK-Approver.md.

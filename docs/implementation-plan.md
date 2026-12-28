@@ -15,7 +15,7 @@
 | # | Needed by | Decision | Status |
 |---|---|---|---|
 | O4 | K3 | Container registry name for the suite image | **Decided (2026-12-11):** `ghcr.io/wilsonwordsofwisdom/hgk-conformance` |
-| O6 | v0.2 | Two identity providers to validate the OIDC step-up profile | **Open** |
+| O6 | v2.0 | Two identity providers to validate the OIDC step-up profile | **Open** |
 
 ## K0. Prerequisites
 
@@ -35,7 +35,7 @@
 5. CI skeleton: Markdown lint, secret scan (gitleaks), dependency review on pull requests, static analysis (CodeQL, scanning the workflows until there is code); all actions pinned to SHAs, with Dependabot proposing updates. Schema validation joins in K2 and TypeScript format, lint and typecheck in K3, when there is something to check. → verify: CI green on a pull request. **Done (2026-11-28).**
 6. Branch protection on `main` with required reviews; OpenSSF Scorecard. → verify: a direct push to `main` is refused.
 
-## K2. Specification v0.1
+## K2. Specification v1.0
 
 **Repo:** Kit + Prototype · **Effort:** about 1 week
 
@@ -47,7 +47,7 @@
 6. Run the prototype's `canonicalJson` against the RFC 8785 test vectors; log each difference as a decision. A fix in the prototype gets its own pull request and test. → verify: the check passes, or every difference is decided. **Done (2026-11-29): 30 of 34 match; both differences decided (fix in the prototype).**
 7. Confirm the retry header name (`HITL-Ticket`, with `X-HITL-Ticket` accepted). → verify: decision logged. **Done (2026-11-29).**
 
-## K3. Conformance suite v0.1
+## K3. Conformance suite v1.0
 
 **Repo:** Kit · **Effort:** 1½-2 weeks
 
@@ -60,7 +60,7 @@
 7. Dockerfile and image. → verify: the suite runs from the image with only a config file mounted. **Done (2026-12-11, K3-f): `conformance/Dockerfile`; the image reaches Level 2 against `broken-service` with only the config, its environment variables and a reports folder mounted. Built in CI, not pushed: publishing is K6.**
 8. CI: conformance self-test against `broken-service` on every pull request. → verify: CI fails if any fault goes undetected. **Done (2026-12-11, K3-f): the integration tests (in the Conformance suite job since K3-d) fail if any of the 58 fault switches goes undetected; the new Suite image job runs the image against `broken-service` with no faults (Level 2) and with one (not Level 2).**
 
-**K3 is complete (2026-12-11) except the `oidc-mock` driver (step 2), a stretch goal not started.** It isn't needed for v0.1: the kit's Level 1 and 2 requirements are all tested with `webauthn-virtual` and `manual`. It moves to v0.2 with the OIDC profile (O6), unless the owner wants it earlier.
+**K3 is complete (2026-12-11) except the `oidc-mock` driver (step 2), a stretch goal not started.** It isn't needed for v1.0: the kit's Level 1 and 2 requirements are all tested with `webauthn-virtual` and `manual`. It moves to v2.0 with the OIDC profile (O6), unless the owner wants it earlier.
 
 ## K4. Validate against the prototype
 
@@ -83,7 +83,7 @@
 4. Add the prototype as a CI target. → verify: a scheduled or manual CI job runs the suite against it (the suite image, with the prototype's own test-mode configuration).
 5. Kit: check the schemas against the prototype's live responses (K2 step 4 left this to K4). → verify: its responses validate against `schemas/`.
 
-## K5. Implementation guide v0.1
+## K5. Implementation guide v1.0
 
 **Repo:** Kit · **Effort:** 1-2 weeks
 
@@ -102,7 +102,7 @@ Chapters in `guide/`:
 
 → verify: read-through by the owner and one outside developer (O5); requirement checklist complete; no live run IDs or raw results in the text.
 
-## K6. Release v0.1
+## K6. Release v1.0
 
 **Repo:** Kit · **Effort:** 1-2 days
 
@@ -110,7 +110,7 @@ Chapters in `guide/`:
 2. Signed tag; signed suite image; CycloneDX SBOM attached. → verify: signature and SBOM verify from a clean machine.
 3. Publish the release. → verify: **owner approves** the release; it is never automatic on merge.
 
-## v0.2. Reference SDK
+## v2.0. Reference SDK
 
 **Repo:** Kit + Prototype · **Effort:** 3-4 weeks
 
@@ -123,7 +123,7 @@ Chapters in `guide/`:
 
 Every dependency is checked on the registry (age, downloads, maintainer) before it is added.
 
-## v0.3. Profiles
+## v3.0. Profiles
 
 **Repo:** Kit + Prototype · **Effort:** 3-4 weeks
 

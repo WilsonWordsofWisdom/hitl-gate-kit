@@ -1,6 +1,6 @@
 # broken-service
 
-**Status:** Draft · **Version:** 0.1.0-draft
+**Status:** Draft · **Version:** 1.0.0-draft
 
 > **Deliberately insecure when fault switches are on. Never deploy it.** It exists so the conformance suite can prove it catches each fault.
 

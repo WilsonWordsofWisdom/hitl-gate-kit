@@ -19,7 +19,7 @@ Never include real credentials, personal data or live production details in a re
 
 ## What happens next
 
-The kit is maintained by one person, and v0.1 support is best effort with no service level. Reports are acknowledged and assessed as soon as possible. Valid issues are fixed in a private advisory and published with credit to the reporter, unless they ask otherwise.
+The kit is maintained by one person, and v1.0 support is best effort with no service level. Reports are acknowledged and assessed as soon as possible. Valid issues are fixed in a private advisory and published with credit to the reporter, unless they ask otherwise.
 
 ## Supported versions
 
@@ -27,7 +27,7 @@ The kit is maintained by one person, and v0.1 support is best effort with no ser
 |---|---|
 | `main` (pre-release) | Yes |
 
-Released versions will be listed here from v0.1.
+Released versions will be listed here from v1.0.
 
 ## Out of scope
 

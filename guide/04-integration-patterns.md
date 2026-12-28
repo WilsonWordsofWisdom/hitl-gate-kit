@@ -171,7 +171,7 @@ The same gate serves all of them. What differs is how you work out who the reque
 | **Web session** | A signed-in browser session | The session is the requester. Protect the state-changing requests from forgery in the usual way, and note the section on cross-site request forgery below |
 | **Client application using OAuth** | An application acting for a user with an access token | The requester is the client acting for the user. Check that the token was issued for your service (its audience), and don't accept one meant for another service (CORE-10) |
 | **Delegated token** | An agent acting on behalf of a user through token exchange (RFC 8693) | The party named in the outermost `act` claim is part of the requester. Treat the caller as an agent (ACT-4, Level 2) |
-| **MCP server or tool** | An AI model calling your service through a Model Context Protocol server | Fits the same gated response. The specification defines a profile for it in v0.3, which isn't released yet. Until then, return the normal gated response as the tool result, and don't accept a token that the MCP server passes through from another service |
+| **MCP server or tool** | An AI model calling your service through a Model Context Protocol server | Fits the same gated response. The specification defines a profile for it in v3.0, which isn't released yet. Until then, return the normal gated response as the tool result, and don't accept a token that the MCP server passes through from another service |
 
 A requester that you can't place is `unknown`. Don't add a new kind of caller without deciding which requester it is.
 

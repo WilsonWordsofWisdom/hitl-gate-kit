@@ -764,3 +764,17 @@ K2 left the check of the kit's schemas against the prototype's real responses to
 **Not covered by a live check:** `hgk-authorization-details.schema.json` (the prototype's tokens don't carry authorization details) and the bodies of the registration and approval endpoints described in `openapi.yaml`. The suite exercises those endpoints and checks their behaviour, but doesn't validate their bodies against the OpenAPI description. A future step could do that.
 
 **Results:** the suite against the prototype gives **70 pass, 0 fail**, 5 skipped, 3 not applicable (was 68 pass). The prototype's checks pass: vitest 492 of 492 and Playwright 71 of 71. The kit's checks pass, and the broken-service integration run passes 63 of 63. Run the prototype's Playwright and the suite only when the Docker Postgres clock matches the host's (`date -u` against `docker exec hitl-e2e-postgres-1 date -u`): a 16-minute drift after the Mac slept made tests stall for 17 minutes and fail, and restarting Docker Desktop fixed it.
+
+## 2026-12-28: Release numbering changed to v1.0, v2.0 and v3.0
+
+The owner changed the kit's release numbers: what the plan called v0.1, v0.2 and v0.3 are now **v1.0, v2.0 and v3.0**. The guide's status line already read 1.0.0, and the guide names OIDC step-up as planned for v2.0 and CIBA for v3.0.
+
+**What changed:** the release labels in the PRD, architecture, implementation plan, specification, schemas, conformance README, security policy and guide; the draft version string `0.1.0-draft` became `1.0.0-draft` in the specification headers, `schemas/openapi.yaml`, the two package versions and the lock file; and the version on the report mockup.
+
+**What did not change:** the entries above this one in this log. They are a record of what was decided at the time, so they still say v0.1, v0.2 and v0.3. Read them with this mapping: v0.1 is v1.0, v0.2 is v2.0, v0.3 is v3.0. The step names K1 to K6 are unchanged.
+
+**Why:** owner decision. The first release is the 1.0 of the specification and guide, so later profiles and the reference SDK are major versions of it.
+
+**Impact:** nothing in the tests or schemas read the version strings. A release tag and the suite image tag will use 1.0.0 (K6, human-gated).
+
+**Trade-off to remember:** a draft marked 1.0.0 is easy to read as final. The status line still says Draft until the owner releases it, and the changelog is where the release is recorded.

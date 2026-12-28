@@ -222,7 +222,7 @@ export function summarise(tests: TestResult[], warnings: string[] = []): RunResu
     blockers[l] = requiredFor(l).filter(
       (id) => requirements[id] !== "pass" && requirements[id] !== "n/a",
     );
-    // Level 3 also needs the MCP profile tests (v0.3), which don't exist yet.
+    // Level 3 also needs the MCP profile tests (v3.0), which don't exist yet.
     if (blockers[l].length === 0 && l < 3 && level === l - 1) level = l;
   }
   return { started: true, tests, requirements, level, blockers, warnings };

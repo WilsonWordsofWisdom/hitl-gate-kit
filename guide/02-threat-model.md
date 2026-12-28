@@ -173,7 +173,7 @@ This corresponds to the prototype gap H6.
 
 **What is left.** Little, for passkeys. The draft OIDC and CIBA approvers rely on the identity provider and are less well tested, and for them the kit asks for a confirmation code and the other mitigations in the cross-device security guidance (APR-6, APR-7).
 
-**What you must do.** Use the WebAuthn passkey approver for v0.1 unless you have a strong reason not to ([chapter 5](05-approvers.md)).
+**What you must do.** Use the WebAuthn passkey approver for v1.0 unless you have a strong reason not to ([chapter 5](05-approvers.md)).
 
 ## What the kit cannot stop
 
