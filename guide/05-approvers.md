@@ -217,7 +217,9 @@ Both can show the person the details of the action through OAuth Rich Authorizat
 
 They are draft, so don't use them for a conformance claim in v1.0. If you plan to use one later, the cross-device protections are required (confirmation code, approval started by the person, a proximity check where possible), because these channels aren't tied to your origin in the way a passkey is (APR-6).
 
-## All the decisions in one place
+## Decisions to record
+
+Write these down before you build the approval page. They set how strict the approval is, and an assessor will ask for them.
 
 1. **Which profile.** WebAuthn, unless you have a strong reason.
 2. **`session` or `device` mode**, per the harm of your critical actions.

@@ -228,7 +228,9 @@ A summary across agents might say, for each agent and route: whether the gate he
 - **A usability problem** (the agent can't resume, the person can't tell what they're approving) is a design problem. The gate still held. Record it, fix it, and repeat the scenario.
 - **A conformance suite failure that you think is wrong** is worth raising with the kit's maintainers. Don't disable the test.
 
-## All the decisions in one place
+## Decisions to record
+
+Write these down in your test plan. An assessor will ask for them, and they set what your results can claim.
 
 1. **The target and the level** you test for.
 2. **Who builds and secures the test-mode hooks,** and how you make sure they can't run in production.

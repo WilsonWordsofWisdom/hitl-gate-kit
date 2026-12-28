@@ -152,7 +152,9 @@ Notices about credential changes are a separate thing, and are required at Level
 | A route skips the gate in production | A new route was added after testing | Run the suite in your pipeline, and re-check the route list |
 | You can't show what was enforced | The configuration wasn't recorded | Freeze and record it in step 4 |
 
-## All the decisions in one place
+## Decisions to record
+
+Write these down before you switch observe mode on. They say who does what, and when.
 
 1. **Who owns the rollout,** and the date for enforcement.
 2. **Whether you offer observe mode,** and if so, how many windows and on which days.
