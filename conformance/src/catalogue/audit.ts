@@ -4,6 +4,7 @@ import { networkInterfaces } from "node:os";
 import { fail, notApplicable, skip, type Context } from "../runner/context.ts";
 import type { Reply } from "../runner/http.ts";
 import { jcsHash } from "../runner/jcs.ts";
+import { schemaProblems } from "../runner/schemas.ts";
 import { approverDefaults } from "../drivers/driver.ts";
 import { continueOf, declined, ticketOf } from "./approver.ts";
 import { lastActor, lastSeq } from "./gate.ts";
@@ -38,6 +39,30 @@ async function approvedAndRun(ctx: Context) {
 }
 
 export const AUDIT_TESTS: TestCase[] = [
+  {
+    id: "audit.records-match-schema",
+    title: "Every audit record the service exports matches the audit record schema",
+    requirements: ["AUD-1"],
+    async run(ctx) {
+      const after = await lastSeq(ctx);
+      // A ticket to decline, made first (the approved run performs the action, and a service may
+      // then refuse a new request); the decline comes last because it starts a cool-down (APR-7).
+      const other = await ctx.newSession();
+      const toDecline = await ctx.gate(ctx.action(), other);
+      await approvedAndRun(ctx);
+      await declined(ctx, toDecline, other);
+      const records = await ctx.audit(after);
+      if (records.length === 0) fail("The audit export has no records for these requests");
+      for (const record of records) {
+        const problems = schemaProblems("audit-record", record);
+        if (problems.length > 0) {
+          fail(
+            `A ${String(record.event)} record doesn't match audit-record.schema.json: ${problems.join("; ")}`,
+          );
+        }
+      }
+    },
+  },
   {
     id: "audit.records-complete",
     title:

@@ -31,7 +31,7 @@ Normative text: [HGK-Core.md](HGK-Core.md).
 | [CORE-9](HGK-Core.md#core-9-single-use-atomically) | Core | MUST | 1 | T2 | `tickets.single-use-concurrent` | `allow_reuse` |
 | [CORE-10](HGK-Core.md#core-10-only-the-requester-redeems) | Core | MUST; SHOULD (sender-constrained tokens) | 1 | T6, SA-13, owner decision 2026-11-30 (RFC 8693) | `tickets.wrong-session`, `tickets.foreign-token-refused`, `tickets.other-actor-refused` | `any_session_redeems`, `accept_foreign_token`, `ignore_actor_in_requester` |
 | [CORE-11](HGK-Core.md#core-11-payload-or-state-changed-after-approval) | Core | MUST | 1 | T1 | `tickets.payload-mismatch`, `tickets.stored-state-changed` | `skip_payload_check`, `skip_state_check` |
-| [CORE-12](HGK-Core.md#core-12-the-gated-response) | Core | MUST | 1 | FR21, FR24 | `responses.gated-shape`, `responses.outcomes-shape` | `wrong_response_shape` |
+| [CORE-12](HGK-Core.md#core-12-the-gated-response) | Core | MUST | 1 | FR21, FR24 | `responses.gated-shape`, `responses.outcomes-shape`, `responses.status-shape` | `wrong_response_shape` |
 | [CORE-13](HGK-Core.md#core-13-links-from-configured-origins-only) | Core | MUST | 1 | T7, S7 | `responses.configured-origins` | `urls_from_request` |
 | [CORE-14](HGK-Core.md#core-14-messages-to-agents) | Core | MUST | 1 | P1-P3, SA-12 | `responses.message-lint`, `responses.no-user-text-in-message` | `user_text_in_message` |
 | [CORE-15](HGK-Core.md#core-15-rate-limits) | Core | MUST | 2 | T9, SA-14 | `limits.ticket-creation-rate`, `limits.approval-attempt-rate` | `no_rate_limit` |
@@ -85,7 +85,7 @@ Normative text: [HGK-Audit.md](HGK-Audit.md). All of HGK-Audit is Level 2.
 
 | ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
 |---|---|---|---|---|---|---|
-| [AUD-1](HGK-Audit.md#aud-1-a-record-for-every-event-that-matters) | Audit | MUST | 2 | L1 | `audit.records-complete` | `skip_audit_on_decline` |
+| [AUD-1](HGK-Audit.md#aud-1-a-record-for-every-event-that-matters) | Audit | MUST | 2 | L1 | `audit.records-complete`, `audit.records-match-schema` | `skip_audit_on_decline` |
 | [AUD-2](HGK-Audit.md#aud-2-no-secrets-in-audit-records) | Audit | MUST | 2 | L1, architecture audit minimum | `audit.no-secrets` | `token_in_audit` |
 | [AUD-3](HGK-Audit.md#aud-3-network-addresses-as-keyed-hmacs) | Audit | MUST | 2 | D4, SA-11 | `audit.ip-not-reversible` | `plain_ip_hash` |
 | [AUD-4](HGK-Audit.md#aud-4-tamper-evident-records) | Audit | MUST | 2 | SA-11 | `audit.chain-verifies` (chained stores); assessor review (append-only stores) | `break_audit_chain` |

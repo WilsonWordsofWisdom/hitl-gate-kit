@@ -44,7 +44,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 
 - **Rationale:** an approval that can't be traced can't be checked, disputed or investigated.
 - **Source:** prototype control L1.
-- **Tested by:** `audit.records-complete`.
+- **Tested by:** `audit.records-complete`, `audit.records-match-schema`.
 
 ### AUD-2: No secrets in audit records
 

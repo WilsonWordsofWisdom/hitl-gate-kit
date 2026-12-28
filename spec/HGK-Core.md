@@ -210,7 +210,7 @@ Tickets of other requesters are not affected; floods spread across many sessions
 
 - **Rationale:** agents and clients need one predictable response to stop, show the person a link and resume.
 - **Source:** prototype requirements FR21, FR24.
-- **Tested by:** `responses.gated-shape`, `responses.outcomes-shape`.
+- **Tested by:** `responses.gated-shape`, `responses.outcomes-shape`, `responses.status-shape`.
 
 #### CORE-13: Links from configured origins only
 

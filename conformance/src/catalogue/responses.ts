@@ -1,7 +1,9 @@
 // The gated response and other outcomes, links, and messages to agents (CORE-12 to CORE-14).
 import { randomBytes } from "node:crypto";
 import { fail, skip } from "../runner/context.ts";
+import type { Client, Reply } from "../runner/http.ts";
 import { schemaProblems } from "../runner/schemas.ts";
+import { declined, ticketOf } from "./approver.ts";
 import type { TestCase } from "./types.ts";
 
 // Text aimed at a model rather than the person (CORE-14 item 3).
@@ -25,6 +27,43 @@ export const RESPONSE_TESTS: TestCase[] = [
       ) {
         fail('No WWW-Authenticate header with error="insufficient_user_authentication"');
       }
+    },
+  },
+  {
+    id: "responses.status-shape",
+    title:
+      "The ticket status endpoint matches the schema in every state, and never shows the summary",
+    requirements: ["CORE-12"],
+    async run(ctx) {
+      const action = ctx.action();
+      const read = async (g: Reply, by: Client) => {
+        const poll = (g.json?.resume as { poll?: string } | undefined)?.poll;
+        if (typeof poll !== "string") skip("The gated response has no resume.poll URL");
+        const r = await by.send(poll as string);
+        if (r.status !== 200) fail(`The status endpoint gave ${r.status}`);
+        return r;
+      };
+      const check = async (g: Reply, state: string, by: Client = ctx.as.primary) => {
+        const r = await read(g, by);
+        const problems = schemaProblems("ticket-status", r.json);
+        if (problems.length > 0)
+          fail(`A ${state} ticket's status doesn't match its schema: ${problems.join("; ")}`);
+        if (r.json?.state !== state) fail(`Expected state ${state}, got ${String(r.json?.state)}`);
+      };
+      // Both tickets are made before anything runs: redeeming one performs the action, and a
+      // service may then refuse a new request for the same resource. The second is from another
+      // session so it replaces nothing (CORE-18). It's declined last, since a decline pauses new
+      // requests (APR-7).
+      const first = await ctx.gate(action);
+      const other = await ctx.newSession();
+      const second = await ctx.gate(action, other);
+      await check(first, "pending");
+      await ctx.approve(first);
+      await check(first, "approved");
+      await ctx.redeem(action, ticketOf(first));
+      await check(first, "consumed");
+      await declined(ctx, second, other);
+      await check(second, "rejected", other);
     },
   },
   {
