@@ -8,7 +8,7 @@ You should already have the list of gated actions from [chapter 3](03-choosing-w
 
 ## The pieces
 
-The kit is a specification and a test suite, not a library you install. You build, or buy, these parts:
+The kit is a specification and a conformance suite, not a library you install. You build, or buy, these parts:
 
 | Part | What it does | Chapter |
 |---|---|---|

@@ -29,7 +29,7 @@ When someone asks for such a step, the service doesn't run it. It creates a **ti
 - It does not replace your account system or identity provider. It uses yours.
 - It does not protect actions you leave ungated.
 - It does not stop a person approving something they shouldn't. It makes sure the approval is theirs and covers exactly what runs.
-- It is version 0.1 and a draft. The passkey approver is complete. Two other approver types are drafts, and the prototype is the only real system that has run the suite. [Chapter 9](09-known-limitations.md) lists what is not yet covered.
+- It is version 1.0 and a draft. The passkey approver is complete. Two other approver types are drafts, and the prototype is the only real system that has run the conformance suite. [Chapter 9](09-known-limitations.md) lists what is not yet covered.
 
 ### How to implement the kit
 
