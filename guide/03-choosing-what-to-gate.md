@@ -2,7 +2,7 @@
 
 **Status:** Draft · **Version:** 1.0.0
 
-This chapter helps a system owner decide which actions in their service need a person's approval, and write that decision down as a policy. It ends with a worksheet you can copy. The result is a list of gated actions with a reason for each, which later chapters build on. 
+This chapter helps a system owner decide which actions in their service need a person's approval, and write that decision down as a policy. It ends with a worksheet you can copy. The result is a list of gated actions with a reason for each, which later chapters build on.
 
 ## The rule of thumb
 
