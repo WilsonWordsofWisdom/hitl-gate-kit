@@ -4,7 +4,7 @@
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement; the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted; and the Docker image (built and tested in CI; published with the v1.0 release).
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 78 tests for every Level 1 and Level 2 requirement; the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted; and the Docker image (built and tested in CI; published with the v1.0 release).
 
 ## Adopting the suite
 
@@ -177,7 +177,7 @@ npm ci                # install exactly what package-lock.json lists
 npm run format:check  # Prettier
 npm run lint          # ESLint with typescript-eslint (type-aware)
 npm run typecheck     # tsc --noEmit
-npm test              # Vitest
+npm test              # Vitest: the suite's own unit tests, and broken-service's tests (the conformance tests are the catalogue in src/catalogue, and run only against a service)
 ```
 
 `.npmrc` turns off install scripts and saves exact versions. Before adding a dependency, check it on the registry (age, downloads, maintainers, source repository) and record why in the pull request; CI runs dependency review on every change to `package-lock.json`.

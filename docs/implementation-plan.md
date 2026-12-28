@@ -92,7 +92,7 @@ Chapters in `guide/`:
 1. Overview, with a 2-minute version for decision-makers.
 2. Threat model: manipulated, over-reaching and covert agents; stolen sessions and tokens; same-browser approval (H2, H3); approval fatigue (H4); enrolment takeover (H1); misconfiguration (H6). Each mapped to requirements and residual risk.
 3. Choosing what to gate, with a decision worksheet, and why detection must not be the gate.
-4. Integration patterns for Java/Spring, .NET, Python/Django and Node/Express; the action registry; storage needs; the approval page; agent-facing responses.
+4. Generic integration patterns, with no stack-specific code (owner decision, K5); the action registry; storage needs; the approval page; agent-facing responses.
 5. Approvers: WebAuthn with enrolment codes, OIDC step-up, CIBA; choosing between them; accessibility and recovery.
 6. Rollout: observe with an end time, tune, freeze, enforce; telling users.
 7. Testing: running the suite; the live-agent playbook and results template; reading results honestly.

@@ -74,6 +74,8 @@ Five properties make this hold, and the rest of the specification protects them.
 | Schemas | JSON Schemas for the gated response, outcomes, ticket status, policy and audit record, and an OpenAPI 3.1 description of the endpoints | [`schemas/`](../schemas/README.md) |
 | Conformance suite | A Docker image that tests a running service against the specification | [`conformance/`](../conformance/README.md) |
 | Broken service | An example that deliberately fails, to show that the suite catches faults | [`examples/broken-service/`](../examples/broken-service) |
+| Live agent playbook | A method and results template for testing real agents by hand | [Chapter 7](07-testing.md) |
+| Templates | A gating worksheet and a live agent results template | [`guide/templates/`](templates) |
 | This guide | How to choose, build, roll out, test and operate | `guide/` |
 
 ### Requirement IDs

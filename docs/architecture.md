@@ -13,7 +13,7 @@ Each layer can be used on its own.
 |---|---|---|---|
 | **Specification (HGK)** | Requirements in RFC 2119 language, JSON Schemas, OpenAPI for the endpoints agents and approvers call | Developers, assessors | v1.0 |
 | **Conformance suite** | Black-box HTTP and browser tests run as a Docker image against the adopter's test environment; JUnit, JSON and HTML report | Testers, assessors | v1.0 |
-| **Implementation guide** | Threat model, choosing actions, integration patterns per stack, rollout, live-agent playbook, limitations | Everyone | v1.0 |
+| **Implementation guide** | Threat model, choosing actions, generic integration patterns, rollout, testing (the conformance suite and the live-agent playbook), limitations | Everyone | v1.0 |
 | **Reference SDK** (TypeScript) | `@hgk/*` packages extracted from the prototype | Node developers; a model for ports | v2.0 |
 
 ```mermaid
