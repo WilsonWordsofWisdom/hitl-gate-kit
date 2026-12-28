@@ -21,7 +21,7 @@ When someone asks for such a step, the service doesn't run it. It creates a **ti
 - A **specification** in six parts that any technology stack can implement.
 - A **conformance suite**: a test you point at your running service. It reports pass, fail or skip for each requirement, at a stated level.
 - This **guide**: what to gate, how to integrate, how to roll out, test and operate.
-- A **prototype** service that runs against the suite with no failures. It is evidence that the specification can be built. It still skips a few tests, so it does not yet claim a level.
+- A **prototype** service that runs against the conformance suite with no failures. It is evidence that the specification can be built. It still skips a few tests, so it does not yet claim a level.
 
 ### What you don't get
 
@@ -35,7 +35,7 @@ When someone asks for such a step, the service doesn't run it. It creates a **ti
 
 1. **Choose the actions to gate.** List your irreversible actions and decide which need approval, with a reason for each. The worksheet in [chapter 3](03-choosing-what-to-gate.md) walks you through it. Gate fewer actions than you are tempted to: every approval costs the person time.
 2. **Build the gate.** Route every state-changing action through one enforcement point that decides, issues tickets and accepts approvals, and build the approval page. [Chapter 4](04-integration-patterns.md) describes the pattern. [Chapter 5](05-approvers.md) helps you choose how people approve.
-3. **Prove it.** Run the conformance suite against your service until it passes at Level 1, the minimum for production. Aim for Level 2 (the recommended level), which adds audit records and defences against approval fatigue. [Chapter 7](07-testing.md) explains how to run the suite and how to read the report honestly.
+3. **Test it.** Run the conformance suite against your service until it passes at Level 1, the minimum for production. Aim for Level 2 (the recommended level), which adds audit records and defences against approval fatigue. [Chapter 7](07-testing.md) explains how to run the suite and how to read the report honestly.
 4. **Roll out in stages.** Start in observe mode, which records what would have been gated without enforcing it, for a limited time. Tune, then switch on enforcement. [Chapter 6](06-rollout.md) gives the steps and what to tell your users.
 5. **Operate it.** Keep the audit records, set up alerts and know what to do in an incident. [Chapter 8](08-operations.md) covers this.
 
@@ -73,7 +73,7 @@ Five properties make this hold, and the rest of the specification protects them.
 | Specification | Six parts: HGK-Core (the gate and tickets), HGK-Approver (how people approve), HGK-Policy (the policy format), HGK-Actor (evidence about who is acting), HGK-Audit (records) and HGK-Rollout (observe mode and rollout) | [`spec/`](../spec/index.md) |
 | Schemas | JSON Schemas for the gated response, outcomes, ticket status, policy and audit record, and an OpenAPI 3.1 description of the endpoints | [`schemas/`](../schemas/README.md) |
 | Conformance suite | A Docker image that tests a running service against the specification | [`conformance/`](../conformance/README.md) |
-| Broken service | An example that deliberately fails, to show that the suite catches faults | [`examples/broken-service/`](../examples/broken-service) |
+| Broken service | An example that deliberately fails, to show that the conformance suite catches faults | [`examples/broken-service/`](../examples/broken-service) |
 | Live agent playbook | A method and results template for testing real agents by hand | [Chapter 7](07-testing.md) |
 | Templates | A gating worksheet and a live agent results template | [`guide/templates/`](templates) |
 | This guide | How to choose, build, roll out, test and operate | `guide/` |
@@ -100,15 +100,15 @@ A service claims a level only if every requirement for it passes. Levels are cum
 |---|---|---|
 | **Level 1** | The gate, tickets, responses, policy checks, one complete approver and gated credential changes | The minimum for production |
 | **Level 2** | Audit records, rate limits and observe-mode controls, limits on approval flooding and guessing, approval away from the requesting session when there is agent evidence, and attested authenticators for critical actions | Recommended |
-| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (planned for a later version) | Systems open to agent protocols |
+| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (planned for a later release, [chapter 9](09-known-limitations.md)) | Systems open to agent protocols |
 
-An attested authenticator is a passkey device whose make and model the service can verify. The exact requirement lists are in the [requirement index](../spec/index.md). A level is a claim about what the suite proved on one run. Chapter 7 explains how to read a report honestly, including what skipped tests mean.
+An attested authenticator is a passkey device whose make and model the service can verify. The exact requirement lists are in the [requirement index](../spec/index.md). A level is a claim backed by what the conformance suite showed on one run. Chapter 7 explains how to read a report honestly, including what skipped tests mean.
 
 ## Principles worth knowing before you start
 
 - **The gate and the approver are the control.** They are specified and tested. Everything else supports them.
 - **Detection is advisory.** The actor class (`human`, `declared_agent`, `suspected_agent` or `unknown`) can only make a decision stricter. Level 1 has to be safe when every requester is `unknown` (ACT-1).
-- **Specification first.** The kit suits any stack. The suite checks behaviour over HTTP, not your code.
+- **Specification first.** The kit suits any stack. The conformance suite checks behaviour over HTTP, not your code.
 - **Proof over claims.** A suite that passes everything proves nothing, so the kit ships a service with known faults and requires the suite to catch each one.
 
 ## Who should read what
@@ -130,3 +130,5 @@ The specification uses the words MUST, SHOULD and MAY with the meanings given in
 - Payment-specific standards. They stay optional notes.
 - Classifier weights. Each organisation tunes its own, or uses none.
 - A hosted service. The kit runs in your environment and in your CI (continuous integration, the automated build and test pipeline).
+
+Next, [chapter 2](02-threat-model.md) explains what the kit defends against, and what risk is left.

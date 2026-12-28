@@ -61,8 +61,8 @@ An approver method is called a **profile**. The kit defines three, and only one 
 | Profile | Status | What it uses | Use it for v1.0? |
 |---|---|---|---|
 | **WebAuthn** (passkeys) | Stable. It is what the prototype uses | A passkey on the person's device, checked by the service itself | **Yes** |
-| **OIDC step-up** | Draft until it has been validated with two identity providers (planned for v2.0) | A fresh sign-in at your identity provider | No |
-| **CIBA** | Draft (planned for v3.0) | A push request to the person's device through your identity provider | No |
+| **OIDC step-up** | Draft until it has been validated with two identity providers (planned for a later release, chapter 9) | A fresh sign-in at your identity provider | No |
+| **CIBA** | Draft (planned for a later release, chapter 9) | A push request to the person's device through your identity provider | No |
 
 OIDC stands for OpenID Connect, the common sign-in standard, and CIBA for Client-Initiated Backchannel Authentication, which asks the person's device to approve without a browser redirect. Both let an identity provider do the approval. A service can't claim a conformance level using a draft profile.
 
@@ -217,19 +217,6 @@ Both can show the person the details of the action through OAuth Rich Authorizat
 
 They are draft, so don't use them for a conformance claim in v1.0. If you plan to use one later, the cross-device protections are required (confirmation code, approval started by the person, a proximity check where possible), because these channels aren't tied to your origin in the way a passkey is (APR-6).
 
-## Decisions to record
-
-Write these down before you build the approval page. They set how strict the approval is, and an assessor will ask for them.
-
-1. **Which profile.** WebAuthn, unless you have a strong reason.
-2. **`session` or `device` mode**, per the harm of your critical actions.
-3. **Your attestation policy,** the list of trusted authenticator models, if you claim Level 2.
-4. **How people get their first passkey,** who issues enrolment codes, and how they check who they are talking to.
-5. **Your fallback route** for people who can't use an attested passkey, who runs it and how it is audited.
-6. **The settings:** cooling-off period, pending cap, decline cool-down and failed-attempt limit.
-7. **Your rule for unusual characters,** based on the scripts your users write in.
-8. **Every other recovery route** into the account, and whether each is gated.
-
 ## How the suite checks this
 
 | Area | Checks (examples) |
@@ -244,3 +231,18 @@ Write these down before you build the approval page. They set how strict the app
 | Downgrade | `approver.disallowed-profile-refused`, `approver.policy-version-recorded` |
 
 Chapter 7 explains how to run them. Some can't be tested from outside: for example, whether your fallback route is run well. An assessor has to look at that.
+
+## Decisions to record
+
+Write these down before you build the approval page. They set how strict the approval is, and an assessor will ask for them.
+
+1. **Which profile.** WebAuthn, unless you have a strong reason.
+2. **`session` or `device` mode**, per the harm of your critical actions.
+3. **Your attestation policy,** the list of trusted authenticator models, if you claim Level 2.
+4. **How people get their first passkey,** who issues enrolment codes, and how they check who they are talking to.
+5. **Your fallback route** for people who can't use an attested passkey, who runs it and how it is audited.
+6. **The settings:** cooling-off period, pending cap, decline cool-down and failed-attempt limit.
+7. **Your rule for unusual characters,** based on the scripts your users write in.
+8. **Every other recovery route** into the account, and whether each is gated.
+
+Next, [chapter 6](06-rollout.md) shows how to switch the gate on in stages.

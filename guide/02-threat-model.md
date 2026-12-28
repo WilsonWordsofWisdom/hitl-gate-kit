@@ -104,7 +104,7 @@ This threat corresponds to two gaps found in the prototype, labelled H2 and H3 i
 - **Attestation for critical actions (APR-8, Level 2).** A critical action (a gated action the policy marks as stricter, such as changing recovery details) can only be approved by a passkey whose make and model the service can verify, so an agent can't create a software passkey of its own and use it.
 - **The summary and origin on the approval page (APR-4)** and a preference for biometric checks over a PIN, which a screen-driving agent may have seen.
 
-**What is left.** In `session` mode, an agent driving the person's browser can open a second session in that browser and approve there. `device` mode narrows this, but it needs a second device that people don't always have. And the rules only start to apply when the service has evidence that an agent is involved. A covert agent that gives no evidence (threat 3) is not forced onto another device at Level 1. If an agent has complete control of the person's computer, including their fingerprint sensor or their PIN, no web control can tell it from the person.
+**What is left.** In `session` mode, an agent driving the person's browser can open a second session in that browser and approve there. `device` mode narrows this, but it relies on what the browser reports about the authenticator, so it is not tamper-proof, and it needs a second device that people don't always have. And the rules only start to apply when the service has evidence that an agent is involved. A covert agent that gives no evidence (threat 3) is not forced onto another device at Level 1. If an agent has complete control of the person's computer, including their fingerprint sensor or their PIN, no web control can tell it from the person.
 
 **What you must do.** For actions where the harm is serious, choose `device` mode and plan the fallback for people who can't use it. Prefer biometric passkeys. Do not describe the gate as protection against full device compromise.
 
@@ -156,7 +156,7 @@ This corresponds to the prototype gap H6.
 - An external policy engine can only make a decision stricter, and its errors fail closed (POL-2).
 - A test checks that every gated action is gated and that no alternative route skips the gate (CORE-1).
 
-**What is left.** The conformance suite proves the service held on the day it ran. It does not stop someone changing the configuration tomorrow. A new route added in the next release can bypass the gate.
+**What is left.** The conformance suite shows the service held on the day it ran. It does not stop someone changing the configuration tomorrow. A new route added in the next release can bypass the gate.
 
 **What you must do.** Run the suite in your build pipeline, not once. Review changes to the policy, the observe-mode settings and any new route. Alert on observe mode being switched on.
 
@@ -185,7 +185,9 @@ Whatever you choose, these stay outside the kit's control:
 - Someone with access to your servers, your policy file or your identity provider.
 - Denial of service. Rate limits limit approval flooding, not an attack that takes the service down.
 
-## Decisions for Implementer
+## Decisions to record
+
+Write these down before you build. They set how much of each threat remains for your service.
 
 1. **Which actions are gated** ([chapter 3](03-choosing-what-to-gate.md)). This sets how much of threats 1 and 2 remains.
 2. **Which level to claim.** Level 2 is needed for the defences to threats 5 and 6 to apply fully.
@@ -195,3 +197,5 @@ Whatever you choose, these stay outside the kit's control:
 6. **Whether to require sender-constrained tokens** (threat 4).
 
 Write down the residual risk you accept for each. The [requirement index](../spec/index.md) shows which tests back each defence, and [chapter 9](09-known-limitations.md) lists the gaps the kit has not yet closed.
+
+Next, [chapter 3](03-choosing-what-to-gate.md) helps you choose the actions to gate.

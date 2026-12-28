@@ -4,6 +4,17 @@
 
 This chapter helps a system owner decide which actions in their service need a person's approval, and write that decision down as a policy. It ends with a worksheet you can copy. The result is a list of gated actions with a reason for each, which later chapters build on.
 
+It starts with two short sections that explain the thinking: the rule of thumb, and why detection must not be the gate. Then it is organised as six steps, in the order you do them:
+
+1. **List every action that changes state.**
+2. **Ask five questions of each action.**
+3. **Mark the critical ones.**
+4. **Choose a decision for each requester class.**
+5. **Don't gate too much.**
+6. **Write the result down.**
+
+Do the steps once per service, with someone who knows the product and someone who knows the security needs. It usually takes an afternoon.
+
 ## The rule of thumb
 
 Gate an action when a mistake cannot be put right, or when the person would be unhappy to find it had happened without being asked. In practice, that means actions that:
@@ -27,11 +38,22 @@ The kit sorts each requester into one of four classes: `human`, `declared_agent`
 
 The practical result: write the policy as if you will never detect anything. Gate the action for every class, including `human`. A real person who signs in and pays an invoice sees one extra confirmation. That is the price of a gate that does not depend on guessing who is on the other end. You can then use detection to be stricter for some classes, for example `deny` for `suspected_agent` on an action you never want an agent to do.
 
-## The worksheet
+## Which rules apply at which level
 
-Do this once per service, with someone who knows the product and someone who knows the security needs. It usually takes an afternoon.
+Most of this chapter is advice on choosing well. The rules behind it are few, and they all apply from Level 1, except the attestation rule for critical actions.
 
-### Step 1: List every action that changes state
+| Step | Requirements | Level 1 | Level 2 |
+|---|---|---|---|
+| 1. List every action | CORE-1, CORE-2 | Required: an unlisted state-changing action is denied | Required |
+| 2. Ask five questions | None | Recommended | Recommended |
+| 3. Mark the critical ones | POL-1, APR-9 (reserved actions), APR-8 | Required: the three reserved actions are critical | Required, and **critical actions need an attested authenticator** |
+| 4. Choose a decision for each class | POL-1, ACT-1 | Required: no class looser than `unknown` | Required |
+| 5. Don't gate too much | None | Recommended | Recommended |
+| 6. Write the result down | CORE-2 (the policy file) | The policy file is required. The worksheet is recommended | Same as Level 1 |
+
+## Step 1: List every action that changes state
+
+**Level:** required at Level 1 and above. Every state-changing action passes through the gate, and one the policy doesn't list is denied (CORE-1, CORE-2).
 
 Go through your routes, API endpoints, background jobs and admin tools. List each one that creates, changes or deletes anything, or causes an effect outside your service (sends an email, calls a payment provider). Give each a short stable name such as `pay_invoice`. This name is used in the policy, the audit records and the tests.
 
@@ -42,19 +64,23 @@ Two things catch people out:
 - **A read that has an outside effect is a state-changing action.** An "export my data and email it" button is a read in your code and a send in effect. List it as an action. This is our advice, not a rule in the specification, which covers state-changing actions.
 - **One action can have several routes.** The same deletion may be reachable through a web page, a public API and a mobile endpoint. The gate needs to sit in front of all of them (CORE-1), and the conformance suite checks that no route skips it.
 
-### Step 2: Ask five questions of each action
+## Step 2: Ask five questions of each action
+
+**Level:** not required by the kit at any level. Recommended, because it is how you reach a consistent decision for each action.
 
 | # | Question | If yes |
 |---|---|---|
 | 1 | Can the person undo it in a few seconds, without help? | If **no**, gate it |
 | 2 | Does it move money, create a debt or make a legal commitment? | Gate it, and consider `critical` |
 | 3 | Does it send something to other people or systems that can't be recalled? | Gate it |
-| 4 | Does it change who can sign in, approve or recover the account? | Gate it, and it is `critical` (below) |
+| 4 | Does it change who can sign in, approve or recover the account? | Gate it, and it is `critical` (step 3) |
 | 5 | Would the person be upset to find it had happened without being asked? | Gate it |
 
 If every answer is "easy to undo, no money, no outside effect, no credentials, no surprise", leave the action ungated and write down why.
 
-### Step 3: Mark the critical ones
+## Step 3: Mark the critical ones
+
+**Level:** required at Level 1 and above for the three reserved actions (POL-1, APR-9). At Level 2, critical actions can only be approved with an attested authenticator (APR-8).
 
 A **critical** action is one where, if the gate itself fails (for example the policy can't be read), the answer is `deny` and not `gate`, and where observe mode never applies (CORE-3, CORE-16). It is also the group that needs an attested authenticator at Level 2 (APR-8).
 
@@ -68,7 +94,9 @@ Three actions are critical in every service, whatever you call them in your own 
 
 The start-up check refuses a policy that leaves any of these out or marks them `allow` (POL-1). Add your own critical actions with the same test: if a single wrong run would be serious and not recoverable, mark it critical. Keep the list short, because critical actions need stronger approval hardware at Level 2 (chapter 5) and some people can't meet that.
 
-### Step 4: Choose a decision for each class
+## Step 4: Choose a decision for each requester class
+
+**Level:** required at Level 1 and above. No class may get a looser decision than `unknown` (POL-1, ACT-1).
 
 For each gated action, set one decision for each class: `allow`, `gate` or `deny`. Start with `gate` for all four classes. Then ask whether any class should be stricter:
 
@@ -80,7 +108,9 @@ For each gated action, set one decision for each class: `allow`, `gate` or `deny
 
 Never give a class `allow` on an action another class has to gate. `unknown` is the floor, and a policy that goes below it won't start (POL-1).
 
-### Step 5: Don't gate too much
+## Step 5: Don't gate too much
+
+**Level:** recommended at every level. The kit has no requirement for it.
 
 Every approval costs the person some attention. If they are asked to approve a dozen things an hour, they will start approving without reading, and the gate becomes a click-through. This is the same behaviour an attacker aims for in approval fatigue (chapter 2, threat 6).
 
@@ -89,7 +119,9 @@ Every approval costs the person some attention. If they are asked to approve a d
 - Where several small actions form one task, gate the final step that commits it.
 - Use `observe` mode while you tune the list (chapter 6). It records what would have been gated without blocking anyone, and ends by itself.
 
-### Step 6: Write the result down
+## Step 6: Write the result down
+
+**Level:** the policy file is required at Level 1 and above (CORE-2). The worksheet itself is recommended.
 
 Record, for each action: its name, the answers to the five questions, whether it is critical, the decision for each class, and the reason in one sentence. The reasons are what you show an assessor or a new colleague, and what you check when the product changes. Use the [worksheet template](templates/gating-worksheet.md) for this.
 
@@ -132,5 +164,16 @@ In the policy file this becomes the shape in the specification's example ([HGK-P
 - A decision for each of the four classes, with a reason.
 - The critical actions marked, including the three reserved ones.
 - A policy file that passes the start-up check.
+
+## Decisions to record
+
+Write these down in your worksheet. They are the boundary of your protection, and an assessor will ask for the reasons.
+
+1. **Who took part,** and who reviews the list when the product changes.
+2. **Every state-changing action and its routes,** including admin tools, background jobs and other API versions.
+3. **Which actions you left ungated,** and why.
+4. **Which actions are critical,** beyond the three reserved ones.
+5. **Where any class is stricter than `gate`,** such as `deny` for agents on credential changes.
+6. **Where the worksheet and the policy file are kept,** and how a change to either is approved.
 
 Next, [chapter 4](04-integration-patterns.md) shows how to put the gate in front of these actions.

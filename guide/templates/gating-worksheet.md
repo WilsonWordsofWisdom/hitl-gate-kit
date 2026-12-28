@@ -9,7 +9,7 @@ Copy this file into your own repository (for example `docs/hgk-gating-worksheet.
 | Date | |
 | Policy `version` it produced | |
 
-## Step 1: Read-only actions
+## Part 1: Read-only actions (chapter 3, step 1)
 
 Actions that don't change state and have no effect outside your service. These go under `read_only` in the policy and are not gated.
 
@@ -17,7 +17,7 @@ Actions that don't change state and have no effect outside your service. These g
 |---|---|---|
 | | | |
 
-## Step 2: State-changing actions
+## Part 2: State-changing actions (chapter 3, steps 1 to 3)
 
 One row per action. Answer the five questions with yes or no:
 
@@ -38,9 +38,9 @@ Gate the action if Q1 is no, or any of Q2 to Q5 is yes. If you leave an action u
 
 The three reserved actions must always be in the policy and must be critical (HGK-Policy section 1.2). Rename them in the first column only if your policy uses these names.
 
-## Step 3: Decision for each requester class
+## Part 3: Decision for each requester class (chapter 3, step 4)
 
-For every row in step 2, choose `allow`, `gate` or `deny` for each class. Start with `gate` for all four. Use `deny` where a class should never do the action. Don't give any class a looser decision than `unknown`.
+For every row in part 2, choose `allow`, `gate` or `deny` for each class. Start with `gate` for all four. Use `deny` where a class should never do the action. Don't give any class a looser decision than `unknown`.
 
 | Action name | human | declared_agent | suspected_agent | unknown |
 |---|---|---|---|---|
@@ -49,10 +49,10 @@ For every row in step 2, choose `allow`, `gate` or `deny` for each class. Start 
 | `recovery_change` | gate | deny | deny | gate |
 | | | | | |
 
-## Step 4: Check before you finish
+## Part 4: Check before you finish (chapter 3, steps 5 and 6)
 
 - [ ] Every state-changing route in the service is on a row above, including admin tools, background jobs and mobile endpoints.
-- [ ] Reads that send data out (such as "email me an export") are listed as actions in step 2.
+- [ ] Reads that send data out (such as "email me an export") are listed as actions in part 2.
 - [ ] The three reserved actions are present, critical, and not `allow` for any class.
 - [ ] No action has a looser decision for any class than for `unknown`.
 - [ ] The gated list is short enough that people won't click through approvals without reading.

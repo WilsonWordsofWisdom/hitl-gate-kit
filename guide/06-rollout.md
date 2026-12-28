@@ -4,6 +4,8 @@
 
 This chapter shows how to turn the gate on without surprising the people who use your service. It is for the system owner and the team running the service. A gate that is switched on all at once will block things people did yesterday, and people will ask for it to be switched off. Rolling out in stages lets you find that out while nothing is blocked.
 
+Test the gate with the conformance suite before you start ([chapter 7](07-testing.md)). Testing comes after this chapter in the guide, but in practice the rollout begins only once the suite passes in a test environment.
+
 The stages are observe, tune, freeze and enforce. This chapter is organised as six steps, in the order you do them:
 
 1. **Check you are ready,** before anything is switched on.

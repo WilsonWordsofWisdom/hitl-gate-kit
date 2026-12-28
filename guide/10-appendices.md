@@ -2,8 +2,8 @@
 
 **Status:** Draft · **Version:** 1.0.0
 
-- Appendix A is a checklist of every requirement, for the owner or assessor who has to show what was met. 
-- Appendix B explains the terms and abbreviations used in the guide. 
+- Appendix A is a checklist of every requirement, for the owner or assessor who has to show what was met.
+- Appendix B explains the terms and abbreviations used in the guide.
 - Appendix C summarises what the prototype has shown, and what it has not.
 
 ## Appendix A: Requirement checklist
@@ -82,37 +82,56 @@ Terms are listed in alphabetical order. The requirement IDs point to the specifi
 | **Audit record** | A record of one event at the gate, such as a decision, an approval or a redemption (HGK-Audit) |
 | **Authenticator** | A device or software that holds a passkey and signs approvals, such as a phone, a laptop or a security key |
 | **Bearer token** | An access token that works for whoever holds it |
+| **broken-service** | An example service in the kit that has a switch for each fault, so the conformance suite can show it catches every one. It is for testing the suite, not a model to copy |
 | **CIBA** | Client-Initiated Backchannel Authentication: a way for a service to ask a person's device to approve something without a browser redirect |
+| **Confirmation code** | A short random code shown both on the approval page and where the request was made, so the person can check they match (APR-7) |
 | **Conformance level** | A claim that a service meets every requirement for that level. Levels 1, 2 and 3 are cumulative |
 | **Conformance suite** | The kit's automated black-box tests, run as a Docker image against a service in a test environment |
 | **Cooling-off period** | The wait before a newly added passkey can approve anything (APR-9) |
 | **Critical action** | A gated action that the policy marks as critical. Stricter rules apply, including attested authenticators at Level 2 |
 | **Decision** | What the gate decides for a request: `allow`, `gate` (approval needed) or `deny` |
+| **Delegated token** | An access token that lets an agent act on behalf of a user, obtained through token exchange (RFC 8693). It can get an action gated, but never approve it (ACT-4, APR-12) |
 | **Device mode / session mode** | The two settings for where an approval must happen when an agent may be involved. `session` refuses approval in the requesting session. `device` also needs another device or a security key (APR-6) |
 | **DPoP** | Demonstrating Proof of Possession: a way to bind an access token to a key, so a stolen token is less useful. One kind of sender-constrained token |
 | **Enrolment code** | A single-use code that lets a person register their first passkey (APR-5) |
 | **Fallback route** | An accessible way to approve critical actions for people who can't use an attested passkey, such as a branch visit or a phone call with identity checks (APR-8) |
+| **FIDO** | The FIDO Alliance, the body behind passkey standards. Its Metadata Service lists authenticator models and their certification |
 | **Gate** | The one place in the service that every state-changing action passes through (CORE-1) |
 | **Gated action** | An action the policy says may need approval |
+| **H and G labels** | Gap references (H1 to H6, G3 and G6 to G9) from the prototype's research, kept so that each gap can be traced (chapters 2 and 9) |
 | **HGK** | HITL Gate Kit: this kit |
 | **HITL** | Human in the loop: a person decides before the action runs |
+| **HMAC** | A keyed hash. The kit uses one to store network addresses, so they can't be reversed without the key (AUD-3) |
 | **MCP** | Model Context Protocol: a way for an AI model to call tools and services |
+| **OAuth** | The common standard for giving an application an access token to act for a user |
 | **Observe mode** | A time-boxed rollout mode in which `gate` decisions are recorded but the action is not stopped (CORE-16) |
+| **Observe window** | One period of observe mode, with its own end time at most 24 hours ahead (CORE-16, chapter 6) |
 | **OIDC step-up** | OpenID Connect step-up: sending a person to their identity provider for a fresh sign-in to approve |
+| **Origin** | The scheme, host and port of a website, such as `https://example.org`. A passkey works only on the origin it was created for, and the approval page shows it (APR-4) |
 | **Passkey** | A sign-in credential held on a device and unlocked by a fingerprint, face or PIN. It only works on the website it was created for |
+| **Pending cap** | The most pending tickets a user can have at once, at most 5 (APR-7, `gate.max_pending`) |
+| **PIN** | A personal identification number, one way a device checks the person before using a passkey |
 | **Policy** | The file that says, for each action and each actor class, whether to `allow`, `gate` or `deny` (HGK-Policy) |
 | **Prompt injection** | Text that an AI model reads and mistakes for instructions, used to steer an agent |
+| **QR code** | A square barcode. The browser shows one to connect a phone for passkey approval on another device |
 | **Rate limit** | A cap on how fast requests can be made, per user and per network address (CORE-15) |
 | **Redeem** | Retry the action with an approved ticket, so the action runs |
 | **Request hash** | A fingerprint of the exact request that a ticket covers: method, route, query and canonical body (CORE-5) |
 | **Requester** | Whoever made the request that created the ticket: a web session, or an application acting for a user |
 | **RFC** | Request for Comments: a numbered document of internet standards, such as RFC 8785 |
+| **Rich Authorization Requests** | An OAuth extension (RFC 9396) that describes exactly what is being authorised. The kit defines one type for the identity-provider approvers |
+| **SDK** | Software development kit: a set of libraries. The kit's reference SDK is planned for a later release ([chapter 9](09-known-limitations.md)) |
+| **Security key** | A small hardware authenticator, plugged in or tapped, that holds passkeys |
 | **Sender-constrained token** | An access token tied to a key, so only its owner can use it. DPoP and mutual TLS are two ways |
 | **Stored-state hash** | A fingerprint of the stored data the action depends on, taken when the ticket is created (CORE-5) |
+| **Synced passkey** | A passkey that the person's platform copies between their devices. It usually carries no attestation, so it can't approve critical actions at Level 2 |
+| **Test-mode hook** | A route that exists only in a test environment, so the conformance suite can read the policy and audit records, or issue an enrolment code. It never approves, redeems or signs anyone in (chapter 7) |
 | **Ticket** | A single-use record of one pending approval, bound to one requester and one exact action (CORE-5) |
+| **TLS** | Transport Layer Security, the encryption behind `https`. Mutual TLS also checks the client's certificate |
 | **User verification** | The check, on the person's device, that the right person is present, such as a fingerprint, face or PIN (APR-2) |
-| **WebAuthn** | The web standard behind passkeys |
 | **WCAG** | Web Content Accessibility Guidelines: the standard for accessible web content |
+| **Web Bot Auth** | A draft internet standard in which an agent signs its requests, so a service can verify which agent sent them |
+| **WebAuthn** | The web standard behind passkeys |
 
 ## Appendix C: What the prototype has shown
 
