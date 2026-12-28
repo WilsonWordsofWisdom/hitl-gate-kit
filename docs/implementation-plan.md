@@ -89,7 +89,7 @@
 
 Chapters in `guide/`:
 
-1. Overview, with a 2-minute version for decision-makers.
+1. Overview, with an executive summary.
 2. Threat model: manipulated, over-reaching and covert agents; stolen sessions and tokens; same-browser approval (H2, H3); approval fatigue (H4); enrolment takeover (H1); misconfiguration (H6). Each mapped to requirements and residual risk.
 3. Choosing what to gate, with a decision worksheet, and why detection must not be the gate.
 4. Generic integration patterns, with no stack-specific code (owner decision, K5); the action registry; storage needs; the approval page; agent-facing responses.
@@ -100,7 +100,7 @@ Chapters in `guide/`:
 9. Known limitations and roadmap: H2-H5, G6-G9, payments.
 10. Appendices: requirement checklist, glossary, the prototype's evidence summary.
 
-→ verify: read-through by the owner and one outside developer (O5); requirement checklist complete; no live run IDs or raw results in the text.
+→ verify: read-through by the owner and one outside developer (O5); requirement checklist complete; no live run IDs or raw results in the text. **Requirement checklist: done (2026-12-28):** Appendix A of chapter 10 is generated from `spec/index.md`, with a check that it has all 43 requirements. **No live run IDs or raw results: done (2026-12-28):** the guide was scanned for run, ticket and session identifiers and timestamps, and Appendix C describes the prototype's evidence only in words. **Read-through by the owner and one outside developer (O5): open.**
 
 ## K6. Release v1.0
 
