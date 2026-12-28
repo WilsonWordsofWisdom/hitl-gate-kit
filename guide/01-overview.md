@@ -2,7 +2,7 @@
 
 **Status:** Draft · **Version:** 1.0.0
 
-This guide helps you add a human approval step to the actions in your online service that can't be undone, and prove that it works. It goes with the HITL Gate Kit (HGK), a specification, a test suite and a prototype. HITL stands for "human in the loop": a person decides before the action runs. This chapter is a short introduction, then an executive summary, then a map of the kit. Later chapters go into detail.
+This guide helps you add a human approval step to the actions in your online service that can't be undone, and check that it works. It goes with the HITL Gate Kit (HGK), a specification, a conformance suite and a prototype. HITL stands for "human in the loop": a person decides before the action runs. This chapter is a short introduction, then an executive summary, then a map of the kit. Later chapters go into detail.
 
 ## Executive summary
 
