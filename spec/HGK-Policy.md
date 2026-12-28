@@ -1,6 +1,6 @@
 # HGK-Policy: which actions need approval
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Draft · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Policy defines the policy file the gate decides from (HGK-Core CORE-2), the checks the gate runs on it at start-up, and how an external policy decision point may take part. Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3; every requirement is traced in the [requirement index](index.md).
 

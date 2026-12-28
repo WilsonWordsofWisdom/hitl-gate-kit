@@ -1,6 +1,6 @@
 {
   "name": "hgk-conformance",
-  "version": "0.1.0-draft",
+  "version": "1.0.0-draft",
   "description": "HITL Gate Kit conformance suite: black-box tests that a service's gate holds.",
   "private": true,
   "license": "MIT",

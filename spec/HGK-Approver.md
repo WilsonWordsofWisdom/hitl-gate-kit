@@ -1,6 +1,6 @@
 # HGK-Approver: how the account holder approves
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Draft · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Approver defines what an approval must prove, and the approver profiles that can prove it. A ticket (HGK-Core) moves from `pending` to `approved` only through an approver profile that meets these requirements. Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3; every requirement is traced in the [requirement index](index.md).
 
@@ -8,9 +8,9 @@ HGK-Approver defines what an approval must prove, and the approver profiles that
 
 | Profile | Status |
 |---|---|
-| [WebAuthn](#4-webauthn-profile) | **Stable** for v0.1 (proven in the prototype) |
-| [OIDC step-up](#5-oidc-step-up-profile) | **Draft** until validated with two identity providers (v0.2) |
-| [CIBA with RAR](#6-ciba-with-rar-profile) | **Draft** (v0.3) |
+| [WebAuthn](#4-webauthn-profile) | **Stable** for v1.0 (proven in the prototype) |
+| [OIDC step-up](#5-oidc-step-up-profile) | **Draft** until validated with two identity providers (v2.0) |
+| [CIBA with RAR](#6-ciba-with-rar-profile) | **Draft** (v3.0) |
 
 A service claims Level 1 with at least one profile that meets APR-1 to APR-5 and APR-9 to APR-11, and with APR-12 for the service as a whole.
 
@@ -203,7 +203,7 @@ The approval page offers a "use another device" route (APR-6): the person opens 
 
 ## 5. OIDC step-up profile
 
-**Status: Draft.** Not usable for a conformance claim until validated with two identity providers (v0.2).
+**Status: Draft.** Not usable for a conformance claim until validated with two identity providers (v2.0).
 
 - **Request:** an authorisation request with `acr_values` naming a phishing-resistant method, `max_age=0`, and `nonce = base64url(SHA-256(ticket_id + "|" + payload_hash + "|" + server_nonce))`, with the server nonce stored as in section 4.2.
 - **Verification:** the ID token's signature, `iss`, `aud`, `nonce`, `acr` and `auth_time`. `acr` or `amr` (RFC 8176) MUST show a phishing-resistant method, and `auth_time` MUST be later than the ticket's creation, so an existing single sign-on session can't approve. The token's subject MUST be the ticket's account holder.
@@ -212,14 +212,14 @@ The approval page offers a "use another device" route (APR-6): the person opens 
 
 ## 6. CIBA with RAR profile
 
-**Status: Draft** (v0.3).
+**Status: Draft** (v3.0).
 
 - A backchannel authentication request whose `binding_message` carries the confirmation code (APR-7), and whose `authorization_details` is one HGK authorization details object for the ticket (section 7).
 - The identity provider's approval MUST be bound to the ticket as in APR-1, the token response's `authorization_details` MUST match the request exactly, and APR-6's cross-device mitigations apply.
 
 ## 7. Authorization details for identity-provider profiles (RFC 9396)
 
-**Status: Draft**, with the OIDC step-up (v0.2) and CIBA (v0.3) profiles. The WebAuthn profile doesn't use it: the service's own approval page shows the summary (APR-4).
+**Status: Draft**, with the OIDC step-up (v2.0) and CIBA (v3.0) profiles. The WebAuthn profile doesn't use it: the service's own approval page shows the summary (APR-4).
 
 When the person approves at an identity provider, OAuth 2.0 Rich Authorization Requests (RFC 9396) let the provider show exactly what is being approved. HGK defines one `authorization_details` type for this, so every identity provider sees the same description of a gated action. Its JSON Schema is [`schemas/hgk-authorization-details.schema.json`](../schemas/hgk-authorization-details.schema.json).
 

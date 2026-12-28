@@ -1,6 +1,6 @@
 # HGK requirement index
 
-**Status:** Draft · **Version:** 0.1.0-draft
+**Status:** Draft · **Version:** 1.0.0-draft
 
 The traceability record for the kit. Each row links a requirement ID to its source (a prototype control or a security-review finding), the conformance tests that check it and, where one applies, the `broken-service` fault switch that proves those tests catch the fault. The conformance report links each requirement to its row here.
 
@@ -12,7 +12,7 @@ Format: [design document](../docs/design.md), section 4. Sources: prototype cont
 |---|---|
 | **Level 1** | CORE-1 to CORE-14, CORE-17; POL-1, POL-2; ACT-1; one approver profile meeting APR-1 to APR-5 and APR-9 to APR-11; APR-12 |
 | **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18, CORE-19; ACT-2, ACT-3, ACT-4 (when the service accepts delegated tokens); APR-6 (approval away from the requesting session whenever there is agent evidence); the APR-7 pending-approval cap; APR-8 (attested authenticators for approving critical actions); HGK-Audit (AUD-1 to AUD-6) |
-| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v0.3) |
+| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v3.0) |
 
 ## HGK-Core
 
@@ -51,7 +51,7 @@ Normative text: [HGK-Policy.md](HGK-Policy.md).
 
 ## HGK-Approver
 
-Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profile in v0.1; OIDC step-up and CIBA are Draft.
+Normative text: [HGK-Approver.md](HGK-Approver.md). WebAuthn is the Stable profile in v1.0; OIDC step-up and CIBA are Draft.
 
 | ID | Part | Keyword | Level | Source | Conformance tests | Fault switch |
 |---|---|---|---|---|---|---|

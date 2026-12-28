@@ -1,10 +1,10 @@
 # HGK conformance suite
 
-**Status:** Draft · **Version:** 0.1.0-draft
+**Status:** Draft · **Version:** 1.0.0-draft
 
 Black-box tests that a service's gate holds, against the [HGK specification](../spec/index.md). The suite talks to your service only over HTTP and a browser, as an agent would, so it works whatever your system is built with.
 
-It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 76 tests for every Level 1 and Level 2 requirement; the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted; and the Docker image (built and tested in CI; published with the v0.1 release).
+It is being built in steps (implementation plan K3). **Available now:** the configuration format and its checks, the production guard, the test runner, the two approver drivers, and the test catalogue: 78 tests for every Level 1 and Level 2 requirement; the reports (HTML, JSON and JUnit XML) with each test's requests and responses, secrets redacted; and the Docker image (built and tested in CI; published with the v1.0 release).
 
 ## Adopting the suite
 
@@ -15,7 +15,7 @@ Who this is for: a developer connecting their own service to the suite. At the e
 | Need                                                                                  | Why                                                                                                                                                                                                                                                                                                | Ready to build?                                                    |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | **A test environment** the suite can reach: `https`, or `http` on localhost           | The suite creates tickets, enrols passkeys and floods rate limits. Never point it at production                                                                                                                                                                                                    | Yes                                                                |
-| **Username and password sign-in** through a form at one path                          | The suite signs in as your test accounts by submitting the two form fields you name. v0.1 supports this sign-in method only                                                                                                                                                                        | Yes                                                                |
+| **Username and password sign-in** through a form at one path                          | The suite signs in as your test accounts by submitting the two form fields you name. v1.0 supports this sign-in method only                                                                                                                                                                        | Yes                                                                |
 | **Two test accounts**                                                                 | To check that one account can't see, approve or redeem the other's tickets (CORE-4, CORE-10, APR-2)                                                                                                                                                                                                | Yes                                                                |
 | **Passkey (WebAuthn) approval** on your approval page, or a person to approve by hand | The `webauthn-virtual` driver approves with a virtual authenticator in a browser; the `manual` driver waits for a person                                                                                                                                                                           | Yes                                                                |
 | **Gated actions over HTTP with JSON bodies** that answer with the gated response      | The tests send each action, expect the response in [HGK-Core section 5](../spec/HGK-Core.md), then approve and retry                                                                                                                                                                               | Yes                                                                |
@@ -146,7 +146,7 @@ Exit codes: 0 the required level is met (without `--require-level`: no test fail
 
 ### 8. Or run it with Docker
 
-The image holds the suite, Node and the browser, so you need only Docker, your config file and the environment variables it names. Build it from the repository root (it is published with the v0.1 release as `ghcr.io/wilsonwordsofwisdom/hgk-conformance`):
+The image holds the suite, Node and the browser, so you need only Docker, your config file and the environment variables it names. Build it from the repository root (it is published with the v1.0 release as `ghcr.io/wilsonwordsofwisdom/hgk-conformance`):
 
 ```sh
 docker build -f conformance/Dockerfile -t hgk-conformance .
@@ -177,7 +177,7 @@ npm ci                # install exactly what package-lock.json lists
 npm run format:check  # Prettier
 npm run lint          # ESLint with typescript-eslint (type-aware)
 npm run typecheck     # tsc --noEmit
-npm test              # Vitest
+npm test              # Vitest: the suite's own unit tests, and broken-service's tests (the conformance tests are the catalogue in src/catalogue, and run only against a service)
 ```
 
 `.npmrc` turns off install scripts and saves exact versions. Before adding a dependency, check it on the registry (age, downloads, maintainers, source repository) and record why in the pull request; CI runs dependency review on every change to `package-lock.json`.

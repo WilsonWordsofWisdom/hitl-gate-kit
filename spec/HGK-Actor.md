@@ -1,6 +1,6 @@
 # HGK-Actor: who is making the request
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Draft · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Actor defines the actor classes the policy decides on (HGK-Policy) and the few rules that keep classification safe. It is **mostly informative**: detection is a signal, never the control. A service that classifies every requester as `unknown` can still meet Level 1, because the policy must gate `unknown` at least as strictly as any other class (POL-1).
 
@@ -29,7 +29,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 
 **Level 2.** When there is evidence, the gate MUST apply it in this order, the first match deciding the class:
 
-1. **protocol identity:** a verified signature or token claim that the requester is an agent (an `act` claim in a validated delegated token, ACT-4; Web Bot Auth and verified Poppy sessions, profiles in v0.3) → `declared_agent`;
+1. **protocol identity:** a verified signature or token claim that the requester is an agent (an `act` claim in a validated delegated token, ACT-4; Web Bot Auth and verified Poppy sessions, profiles in v3.0) → `declared_agent`;
 2. **self-declaration:** the requester says it is an agent → `declared_agent`;
 3. **behaviour score:** signals over a threshold the service sets → `suspected_agent`;
 4. **earlier evidence in the session** (ACT-3) → the earlier agent class;
@@ -63,7 +63,7 @@ Conventions, terms and levels are as in [HGK-Core](HGK-Core.md), sections 1 to 3
 - **Source:** owner decision 2026-11-30 (RFC 8693 adoption); RFC 8693 sections 4.1 (`act`) and 4.4 (`may_act`).
 - **Tested by:** `actor.delegated-token-is-agent`, `actor.unvalidated-act-ignored`.
 
-*Note:* without token exchange, the service skips these tests. An MCP server that exchanges a client's token before calling the service produces exactly these tokens; the MCP profile (v0.3) builds on this requirement.
+*Note:* without token exchange, the service skips these tests. An MCP server that exchanges a client's token before calling the service produces exactly these tokens; the MCP profile (v3.0) builds on this requirement.
 
 ## 3. Signals (informative)
 

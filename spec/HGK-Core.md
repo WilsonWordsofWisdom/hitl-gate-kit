@@ -1,6 +1,6 @@
 # HGK-Core: the gate and its tickets
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Draft · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Core defines the gate: the one enforcement point that decides whether a state-changing action may run, and the single-use ticket that carries a person's approval of exactly that action. The approver side (how the person approves) is in HGK-Approver; the policy format is in HGK-Policy; audit records are in HGK-Audit.
 
@@ -47,7 +47,7 @@ A service claims a level only if every requirement for that level passes. Levels
 |---|---|
 | **Level 1** | CORE-1 to CORE-14 and CORE-17 |
 | **Level 2** | Level 1, plus CORE-15, CORE-16, CORE-18 and CORE-19 |
-| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v0.3); sender-constrained tokens (CORE-10) are expected |
+| **Level 3** | Level 2, plus the MCP profile and protocol identity checks (v3.0); sender-constrained tokens (CORE-10) are expected |
 
 The full level definitions, including HGK-Policy, HGK-Approver and HGK-Audit, are in the [requirement index](index.md).
 
@@ -302,7 +302,7 @@ Each has a `status` field with the outcome name and a `message_for_user` under t
 
 ### 5.4 Profiles
 
-The MCP profile (the same body as a tool result, or MCP URL elicitation) and the optional Poppy profile are defined in v0.3. In every profile, the requester's own approval never completes a gated step.
+The MCP profile (the same body as a tool result, or MCP URL elicitation) and the optional Poppy profile are defined in v3.0. In every profile, the requester's own approval never completes a gated step.
 
 ## 6. Computing the hashes (CORE-5)
 

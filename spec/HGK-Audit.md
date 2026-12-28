@@ -1,6 +1,6 @@
 # HGK-Audit: the record of every decision
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** HITL Gate Kit (HGK) specification
+**Status:** Draft · **Version:** 1.0.0-draft · **Part of:** HITL Gate Kit (HGK) specification
 
 HGK-Audit defines the audit records a gate keeps, so that every gated decision, approval and redemption can be traced afterwards without the records becoming a risk themselves. All of HGK-Audit is required at **Level 2**.
 

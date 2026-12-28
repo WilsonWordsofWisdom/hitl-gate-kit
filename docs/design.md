@@ -1,6 +1,6 @@
 # HITL Gate Kit: Design
 
-The kit is mostly a specification, a test suite and a guide, so it has few screens. This document covers the surfaces people do see:
+The kit is mostly a specification, a conformance suite and a guide, so it has few screens. This document covers the surfaces people do see:
 
 1. the **conformance report** (HTML) and the suite's terminal output;
 2. **agent-facing messages** in the gated response;

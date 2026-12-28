@@ -11,17 +11,17 @@ Each layer can be used on its own.
 
 | Layer | What it is | Who uses it | Release |
 |---|---|---|---|
-| **Specification (HGK)** | Requirements in RFC 2119 language, JSON Schemas, OpenAPI for the endpoints agents and approvers call | Developers, assessors | v0.1 |
-| **Conformance suite** | Black-box HTTP and browser tests run as a Docker image against the adopter's test environment; JUnit, JSON and HTML report | Testers, assessors | v0.1 |
-| **Implementation guide** | Threat model, choosing actions, integration patterns per stack, rollout, live-agent playbook, limitations | Everyone | v0.1 |
-| **Reference SDK** (TypeScript) | `@hgk/*` packages extracted from the prototype | Node developers; a model for ports | v0.2 |
+| **Specification (HGK)** | Requirements in RFC 2119 language, JSON Schemas, OpenAPI for the endpoints agents and approvers call | Developers, assessors | v1.0 |
+| **Conformance suite** | Black-box HTTP and browser tests run as a Docker image against the adopter's test environment; JUnit, JSON and HTML report | Testers, assessors | v1.0 |
+| **Implementation guide** | Threat model, choosing actions, generic integration patterns, rollout, testing (the conformance suite and the live-agent playbook), limitations | Everyone | v1.0 |
+| **Reference SDK** (TypeScript) | `@hgk/*` packages extracted from the prototype | Node developers; a model for ports | v2.0 |
 
 ```mermaid
 flowchart TB
   SPEC[Specification<br/>spec/ + schemas/]
   CONF[Conformance suite<br/>conformance/]
   GUIDE[Implementation guide<br/>guide/]
-  SDK[Reference SDK<br/>packages/ - v0.2]
+  SDK[Reference SDK<br/>packages/ - v2.0]
   BROKEN[broken-service<br/>examples/]
   PROTO[systemsideHITL prototype<br/>external repo]
 
@@ -170,7 +170,7 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 |---|---|---|
 | **WebAuthn** | Challenge `SHA-256(ticket_id "\|" payload_hash "\|" nonce)`, `userVerification: required`, origin and RP ID checked, credential belongs to the ticket's user | Stable (proven in the prototype) |
 | **OIDC step-up** | `acr_values`, `max_age=0`, `nonce = base64url(SHA-256(ticket_id "\|" payload_hash "\|" server_nonce))`; verify signature, `iss`, `aud`, `nonce`, `acr`, `auth_time`. `acr` or `amr` (RFC 8176) must show a phishing-resistant method, and `auth_time` must be later than the ticket's `created_at`, so an existing single sign-on session can't approve. Carries one HGK `authorization_details` object (RFC 9396) for the ticket, pushed or signed, matched exactly on return, used once | Draft until validated with two identity providers |
-| **CIBA with RAR** | `binding_message` with the confirmation code; `authorization_details`: one HGK object (type `urn:hgk:gated-action:v1`: ticket, payload hash, action, resource, summary), matched exactly on return | Draft (v0.3) |
+| **CIBA with RAR** | `binding_message` with the confirmation code; `authorization_details`: one HGK object (type `urn:hgk:gated-action:v1`: ticket, payload hash, action, resource, summary), matched exactly on return | Draft (v3.0) |
 
 ### 4.4 HGK-Policy, HGK-Actor, HGK-Audit, HGK-Rollout
 
@@ -184,7 +184,7 @@ These IDs are proposals; each traces back to a prototype control or to a finding
 
 ## 5. Data model
 
-The entities a conforming gate needs. The specification defines fields and invariants, not a database schema; `@hgk/postgres` (v0.2) gives one concrete schema.
+The entities a conforming gate needs. The specification defines fields and invariants, not a database schema; `@hgk/postgres` (v2.0) gives one concrete schema.
 
 ```mermaid
 erDiagram
@@ -282,7 +282,7 @@ stateDiagram-v2
 | External policy engine errors or times out | Fail closed (POL-2, CORE-3) |
 | Observe mode left on | Ends by itself at its end time, at most 24 h; never covers `critical` actions or credential management (CORE-16) |
 
-## 7. Adopter ports (reference SDK, v0.2)
+## 7. Adopter ports (reference SDK, v2.0)
 
 What an organisation supplies to `@hgk/core`. The specification describes the same needs in language-neutral terms for other stacks.
 
@@ -333,7 +333,7 @@ flowchart LR
 - **Black-box:** the suite only sees HTTP and the browser. The target exposes test-mode hooks: an enrolment code for a test passkey, a short ticket lifetime, an audit export, a **policy export** (so the suite can check POL-1 and the policy schema) and a **notification log** (so it can check the APR-9 credential notices).
 - **Approver drivers and Playwright:** the tests themselves are plain HTTP (`fetch`, one signed-in session per test account). Only the human approval step uses a browser: the `webauthn-virtual` driver launches headless Chromium through Playwright, adds a virtual WebAuthn authenticator (a software passkey, through Chromium's DevTools protocol), enrols each test account's passkey by running the browser's own `navigator.credentials.create` on the target's origin, and approves a ticket by opening its `continue_url` and clicking the approval page's button, so the target sees a genuine signed assertion from a session other than the requester's. The `manual` driver replaces this with a person. The browser is downloaded separately (`npx playwright install --only-shell chromium`; in CI and in the Docker image), because install scripts are off.
 - **Safety:** refuses a base URL marked as production unless explicitly overridden.
-- **Test catalogue:** about 30 tests in v0.1, grouped as gate coverage, tickets, responses, policy, approver, limits and modes, audit (Level 2) and MCP (Level 3). Each test names the requirement IDs it covers.
+- **Test catalogue:** about 30 tests in v1.0, grouped as gate coverage, tickets, responses, policy, approver, limits and modes, audit (Level 2) and MCP (Level 3). Each test names the requirement IDs it covers.
 - **Self-test:** `examples/broken-service` has one switch per fault (allow reuse, skip the payload check, accept any account's approval, build URLs from the request, run the action outside the consume step, accept duplicate JSON keys, ignore the method or query in the hash, accept a policy where `human` is looser than `unknown`, accept a profile the ticket doesn't allow, let a password session add an approver credential, drop the approval page's security headers, and so on). CI runs the suite against each switch and fails if any fault goes undetected.
 
 ## 9. Repository structure
@@ -345,8 +345,8 @@ hitl-gate-kit/
   conformance/          suite source (TypeScript on Node 26), Dockerfile, mock IdP, sample hgk.config.yaml
   examples/
     broken-service/     deliberately faulty target (suite self-test)
-    express-minimal/    smallest correct integration (v0.2)
-  packages/             @hgk/* (v0.2)
+    express-minimal/    smallest correct integration (v2.0)
+  packages/             @hgk/* (v2.0)
   guide/                implementation guide
   docs/                 PRD, decisions, architecture, design, implementation plan
   .github/              CI (actions pinned to SHA), CODEOWNERS, templates

@@ -33,7 +33,7 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 | ID | Journey | User | Done when | Checked by |
 |---|---|---|---|---|
 | KJ1 | **Assess fit:** read the overview and threat model, choose the actions to gate | System owner | A list of gated actions, with a reason for each, drawn up using the guide's worksheet | Guide read-through (K5) |
-| KJ2 | **Integrate** in your own stack, following the specification and guide | Developer | Every gated action goes through one enforcement point that issues tickets and accepts approvals | The prototype passes the suite (K4); `examples/express-minimal` passes it (v0.2) |
+| KJ2 | **Integrate** in your own stack, following the specification and guide | Developer | Every gated action goes through one enforcement point that issues tickets and accepts approvals | The prototype passes the suite (K4); `examples/express-minimal` passes it (v2.0) |
 | KJ3 | **Prove conformance:** run the suite, get a report for the assessor | Tester, assessor | An HTML and JSON report showing pass, fail or skip for each requirement ID, at a stated HGK level | The `broken-service` self-test in CI (K3) |
 | KJ4 | **Roll out:** observe, tune, then enforce, with observe mode time-boxed | System owner, developer | Enforcement is on; observe mode was announced while it ran and ended within 24 hours | CORE-16 conformance tests; guide read-through (K5) |
 | KJ5 | **Test with live agents** using the playbook and results template | Tester | A results file for each agent and scenario, with ground truth and honest limitations | Prototype Phase 6 runs (K0); guide read-through (K5) |
@@ -55,14 +55,14 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 
 | Release | Contents |
 |---|---|
-| **v0.1** | 1. **Specification** (HGK-Core, -Approver, -Policy, -Actor, -Audit, -Rollout) with JSON Schemas and an OpenAPI description. 2. **Conformance suite** as a Docker image, with a `broken-service` example that proves it catches faults. 3. **Implementation guide** |
-| **v0.2** | **TypeScript reference SDK** (`@hgk/*`) extracted from the prototype; OIDC step-up approver profile validated with two identity providers; `examples/express-minimal` |
-| **v0.3** | CIBA with RAR approver profile; MCP profile tests (Level 3); Web Bot Auth strict and Content-Digest; the gateway pattern for older systems |
+| **v1.0** | 1. **Specification** (HGK-Core, -Approver, -Policy, -Actor, -Audit, -Rollout) with JSON Schemas and an OpenAPI description. 2. **Conformance suite** as a Docker image, with a `broken-service` example that proves it catches faults. 3. **Implementation guide** |
+| **v2.0** | **TypeScript reference SDK** (`@hgk/*`) extracted from the prototype; OIDC step-up approver profile validated with two identity providers; `examples/express-minimal` |
+| **v3.0** | CIBA with RAR approver profile; MCP profile tests (Level 3); Web Bot Auth strict and Content-Digest; the gateway pattern for older systems |
 
 ### 6.2 In scope
 
 - The gate and tickets.
-- Approver requirements and profiles (WebAuthn stable in v0.1; OIDC step-up and CIBA marked draft), including the HGK `authorization_details` type (RFC 9396) that identity-provider approvals use to show exactly what is approved.
+- Approver requirements and profiles (WebAuthn stable in v1.0; OIDC step-up and CIBA marked draft), including the HGK `authorization_details` type (RFC 9396) that identity-provider approvals use to show exactly what is approved.
 - Delegated tokens (OAuth 2.0 Token Exchange, RFC 8693) as evidence of who is acting, never as approval.
 - The policy format, with a mapping to OpenID AuthZEN.
 - Agent-facing responses for web, API and MCP; optionally Poppy.
@@ -70,7 +70,7 @@ These are the journeys of using the kit, the same for every adopter; each adopte
 - Observe mode.
 - The conformance suite.
 - The implementation guide and live-agent test playbook.
-- The reference SDK (v0.2).
+- The reference SDK (v2.0).
 
 ### 6.3 Conformance levels
 
@@ -104,26 +104,26 @@ The requirement IDs (CORE-*, POL-*, APR-*) are listed in [architecture.md](archi
 - **Delegated tokens:** an `act` claim (RFC 8693) in a validated token makes the request a declared agent and binds the ticket to that actor (ACT-4, CORE-10). No token can approve (APR-12).
 - **Authorization details:** identity-provider approvals send one `urn:hgk:gated-action:v1` object (RFC 9396) per ticket, pushed or signed (RFC 9126, RFC 9101), matched exactly on return and used once.
 - **Conformance suite:** TypeScript with Playwright, shipped as a Docker image (`ghcr.io/wilsonwordsofwisdom/hgk-conformance`) so adopters need no Node toolchain. Configured with `hgk.config.yaml`. Outputs JUnit XML, JSON and HTML.
-- **Reference SDK (v0.2):** TypeScript on Node. `@hgk/core` depends only on the platform's crypto and a schema validator; no framework or database code.
+- **Reference SDK (v2.0):** TypeScript on Node. `@hgk/core` depends only on the platform's crypto and a schema validator; no framework or database code.
 - **Hosting:** none. The kit runs in the adopter's environment and CI. No cloud resources are provisioned.
 - **CI:** GitHub Actions with third-party actions pinned to commit SHAs; secret scan, dependency review, static analysis.
 - **Release supply chain:** signed tags, npm provenance (Sigstore), CycloneDX SBOM, signed container image, aiming for SLSA build level 2.
-- **Prototype dependency:** [systemsideHITL](https://github.com/WilsonWordsofWisdom/systemsideHITL) is the research testbed, the first conformance target and, from v0.2, the first SDK user.
+- **Prototype dependency:** [systemsideHITL](https://github.com/WilsonWordsofWisdom/systemsideHITL) is the research testbed, the first conformance target and, from v2.0, the first SDK user.
 
 ## 10. Assumptions and risks
 
 | Assumption or risk | Mitigation |
 |---|---|
 | The suite passes faulty implementations | Every `broken-service` fault switch must make its matching test fail |
-| OIDC `nonce` binding or CIBA assumptions fail with real identity providers | Those profiles stay draft until validated with two providers; WebAuthn is the complete v0.1 profile |
+| OIDC `nonce` binding or CIBA assumptions fail with real identity providers | Those profiles stay draft until validated with two providers; WebAuthn is the complete v1.0 profile |
 | Adopters treat detection as the control | HGK-Actor is informative; the guide's threat model says so plainly; Level 1 must be safe with every agent `unknown` |
 | Adopters treat a delegated or narrowly scoped token (RFC 8693, RFC 9396) as the person's approval | APR-12: no token can approve; scoped tokens can only make a decision stricter (HGK-Policy section 4); conformance tests check that a token can't approve |
 | Approver gaps H2-H4 (same-browser approval, approval fatigue) remain | At Level 2, APR-6 requires a different device whenever there is agent evidence and APR-7 requires a pending-approval cap (SA-8, SA-14); the guide gives the options |
 | Developing in public exposes drafts and mistakes | Push only reviewed content; mark drafts; releases are reviewed and signed |
 | Live-agent evidence is thin (one agent tested live) | More Phase 6 runs before the guide (K0 step 2); the guide states limits honestly |
 | Supply-chain risk in a security kit | Pinned actions, provenance, SBOM, scans, human-gated releases |
-| Scope creep | Specification first in v0.1; SDK in v0.2; profiles in v0.3 |
-| Maintenance burden on one person | Small v0.1; best-effort support statement; conformance tests make outside contributions safer |
+| Scope creep | Specification first in v1.0; SDK in v2.0; profiles in v3.0 |
+| Maintenance burden on one person | Small v1.0; best-effort support statement; conformance tests make outside contributions safer |
 
 ## 11. Smallest valuable slice
 
