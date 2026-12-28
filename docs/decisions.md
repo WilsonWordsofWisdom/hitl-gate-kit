@@ -747,3 +747,20 @@ CodeQL raised two high alerts on `prototype.yml` ("cache poisoning via execution
 **Real risk was already low** and stays so: only a maintainer can dispatch, the prototype repository is fixed, the token is read-only and not left in either checkout, the secrets are random per run, and the runner is a throwaway VM. What still runs is the prototype's merged `main`, which goes through pull-request review. The job summary records the commit it ran.
 
 **Kept:** `package-manager-cache: false`, because the job runs another repository's code. **Removed:** the input, the ref check and the "ref asked for" line. The entry above describes the earlier design.
+
+## 2026-12-28: Schemas checked against the prototype's live responses (K4 step 5)
+
+K2 left the check of the kit's schemas against the prototype's real responses to K4. The suite already validated five of them on every run (the gated response, `denied`, `ticket_invalid`, `rate_limited` and the exported policy). Two had no live check, so this step adds one test for each, which also run against `examples/broken-service`.
+
+**New tests:**
+
+- `responses.status-shape` (CORE-12): reads the status endpoint for a pending, approved, consumed and declined ticket and validates each body against `ticket-status.schema.json`.
+- `audit.records-match-schema` (AUD-1): validates every exported audit record, from an approved run and a decline, against `audit-record.schema.json`.
+
+**One difference found, fixed in the prototype.** The prototype's status endpoint (`GET /api/hitl/{id}`) returned a `preview` object (title, amount, summary) to the requester. The schema allows no extra fields, and CORE-14 says the requester must never get the approval summary. The browser page that polls the endpoint reads only `state` and `reason`, so the prototype now omits `preview`. Its e2e test T11 had asserted the old behaviour, so it now asserts the opposite (no `preview`), and `gate.spec.ts` checks the owner's status has exactly `ticket_id`, `state`, `action`, `expires_at` and `reason`.
+
+**Two mistakes in the new tests, fixed before merge.** Redeeming an approved ticket performs the action, and the prototype then refuses a new `pay_fee` request for the same application (409), so both tests now make every ticket first, redeem next, and decline last. A decline also pauses new requests for the account (APR-7), which is another reason to decline last.
+
+**Not covered by a live check:** `hgk-authorization-details.schema.json` (the prototype's tokens don't carry authorization details) and the bodies of the registration and approval endpoints described in `openapi.yaml`. The suite exercises those endpoints and checks their behaviour, but doesn't validate their bodies against the OpenAPI description. A future step could do that.
+
+**Results:** the suite against the prototype gives **70 pass, 0 fail**, 5 skipped, 3 not applicable (was 68 pass). The prototype's checks pass: vitest 492 of 492 and Playwright 71 of 71. The kit's checks pass, and the broken-service integration run passes 63 of 63. Run the prototype's Playwright and the suite only when the Docker Postgres clock matches the host's (`date -u` against `docker exec hitl-e2e-postgres-1 date -u`): a 16-minute drift after the Mac slept made tests stall for 17 minutes and fail, and restarting Docker Desktop fixed it.
