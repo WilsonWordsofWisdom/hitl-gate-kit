@@ -1,8 +1,8 @@
 # 2. Threat model
 
-**Status:** Draft · **Version:** 1.0.0· 
+**Status:** Draft · **Version:** 1.0.0
 
-This chapter says what the HITL Gate Kit (HGK) defends against, which requirements do the defending, and what risk is left. It is for system owners deciding whether the remaining risk is acceptable, and for assessors checking the claim. 
+This chapter says what the HITL Gate Kit (HGK) defends against, which requirements do the defending, and what risk is left. It is for system owners deciding whether the remaining risk is acceptable, and for assessors checking the claim.
 
 Every threat below has the same four parts: what happens, what stops it, what is left, and what you have to do. The "what is left" part is the one to read most carefully. The kit makes some attacks impossible and others harder, and it says which is which.
 

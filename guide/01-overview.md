@@ -1,6 +1,6 @@
 # 1. Overview
 
-**Status:** Draft · **Version:** 0.1.0-draft · **Part of:** the HGK implementation guide
+**Status:** Draft · **Version:** 1.0.0
 
 This guide helps you add a human approval step to the actions in your online service that can't be undone, and prove that it works. It goes with the HITL Gate Kit (HGK), a specification, a test suite and a prototype. HITL stands for "human in the loop": a person decides before the action runs. This chapter is a short introduction, then an executive summary, then a map of the kit. Later chapters go into detail.
 
@@ -65,29 +65,6 @@ Five properties make this hold, and the rest of the specification protects them.
 3. **The ticket covers exactly what runs.** It is bound to the user, the requester, the action, the resource and a hash (a fingerprint) of the request. It is single-use and short-lived (CORE-5 to CORE-9, CORE-17).
 4. **Only the account holder approves,** with user verification (a fingerprint, face or PIN check on their device), on a page the service controls. No token or delegated authority can stand in for them (APR-1 to APR-4, APR-12).
 5. **Only the requester redeems,** and the action runs on the approved values. If the stored data changed after approval, it does not run (CORE-10, CORE-11).
-
-## Terms and abbreviations
-
-| Term | Meaning |
-|---|---|
-| **HITL** | Human in the loop: a person decides before the action runs |
-| **HGK** | HITL Gate Kit: this kit |
-| **Agent** | Software acting for a person, usually driven by an AI model |
-| **Requester** | Whoever asked for the action: a signed-in web session, or an application acting for a user |
-| **Account holder** | The person who owns the account the action runs in. Only they can approve |
-| **Gate** | The one place in your service every state-changing action passes through |
-| **Gated action** | An action the policy says may need approval |
-| **Critical action** | A gated action with stricter rules, such as changing recovery details or adding a passkey |
-| **Ticket** | A single-use record of one pending approval, bound to one requester and one exact action |
-| **Redeem** | Retry the action with an approved ticket so that it runs |
-| **Approver** | The way a person approves, called a profile in the specification |
-| **Passkey** | A sign-in credential stored on a person's device, unlocked by a fingerprint, face or PIN |
-| **WebAuthn** | The web standard behind passkeys. It is the complete approver in version 0.1 |
-| **OIDC step-up** | OpenID Connect step-up: asking your identity provider for a stronger sign-in before approving. A draft approver |
-| **CIBA** | Client-Initiated Backchannel Authentication: the identity provider sends the approval request to the person's phone. A draft approver |
-| **MCP** | Model Context Protocol: the standard agents use to call a service's tools |
-| **Conformance suite** | The test, shipped as a Docker image, that checks a running service against the specification |
-| **RFC** | Request for Comments: a numbered internet standard, such as RFC 2119. The specification cites the ones it relies on |
 
 ## What is in the kit
 
